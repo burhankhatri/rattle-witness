@@ -112,7 +112,7 @@ class ClauseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             literal(-1, "u8")
         with self.assertRaises(ValueError):
-            tokens("result + 1")
+            tokens("result ^ 1")
         self.assertEqual(tokens("result  1"), ("result", "1"))
         adjacent = extract("pub fn f(x: u8) -> u8\nensures { result 1 }\n{ x }", "f")
         with self.assertRaisesRegex(ValueError, "unsupported tokens"):
@@ -130,6 +130,60 @@ class ClauseTests(unittest.TestCase):
         contract = extract(source, "f")
         with self.assertRaisesRegex(ValueError, r"line 2: unknown variable or predicate 'Missing'"):
             contract.failures(contract.requires, contract.bind((1,)))
+
+    def test_natural_arithmetic_precedence_associativity_parentheses_and_floor(self) -> None:
+        cases = (
+            ("1 + 20 / 3 * 2 % 5", 3),
+            ("20 / 3 / 2", 3),
+            ("((1 + 2) * 5) / 2", 7),
+            ("17 / 5", 3),
+        )
+        for expression, expected in cases:
+            with self.subTest(expression=expression):
+                source = f"pub fn f() -> u8\nensures {{ result ≡ {expression} }}\n{{ 0 }}"
+                contract = extract(source, "f")
+                self.assertEqual(contract.failures(contract.ensures, {"result": expected}), [])
+
+    def test_natural_arithmetic_rejects_negative_operands_and_zero_divisors(self) -> None:
+        for expression in (
+            "neg_ℤ 1 + 2",
+            "2 + neg_ℤ 1",
+            "neg_ℤ 1 * 2",
+            "2 * neg_ℤ 1",
+            "neg_ℤ 1 / 2",
+            "2 / neg_ℤ 1",
+            "neg_ℤ 1 % 2",
+            "2 % neg_ℤ 1",
+        ):
+            with self.subTest(expression=expression):
+                source = f"pub fn f() -> u8\nensures {{ result ≡ {expression} }}\n{{ 0 }}"
+                contract = extract(source, "f")
+                with self.assertRaises(ValueError):
+                    contract.failures(contract.ensures, {"result": 0})
+
+        for expression in ("1 / 0", "1 % 0"):
+            with self.subTest(expression=expression):
+                source = f"pub fn f() -> u8\nensures {{ result ≡ {expression} }}\n{{ 0 }}"
+                contract = extract(source, "f")
+                with self.assertRaises(ValueError):
+                    contract.failures(contract.ensures, {"result": 0})
+
+    def test_tie_clause_permits_two_outputs_only_at_the_halfway_point(self) -> None:
+        source = (
+            "pub fn round(s: u8) -> u8\n"
+            "ensures { (s ≤ result * 6 + 3) × (result * 6 ≤ s + 3) }\n"
+            "{ s / 6 }\n"
+        )
+        contract = extract(source, "round")
+        for sample, expected in ((8, {1}), (9, {1, 2})):
+            with self.subTest(sample=sample):
+                env = contract.bind((sample,))
+                permitted = {
+                    result
+                    for result in range(4)
+                    if not contract.failures(contract.ensures, {**env, "result": result})
+                }
+                self.assertEqual(permitted, expected)
 
 
 class AuditTests(unittest.TestCase):
@@ -181,7 +235,7 @@ class AuditTests(unittest.TestCase):
                 json.dumps(observed).encode(),
             )
 
-        unsupported = "pub fn f(x: u8) -> u8\nensures { result + 1 ≤ 2 }\n{ x }".encode()
+        unsupported = "pub fn f(x: u8) -> u8\nensures { result ^ 1 ≤ 2 }\n{ x }".encode()
         with self.assertRaises(ValueError):
             audit(unsupported, record("f", [0], [([0], [0])]))
 

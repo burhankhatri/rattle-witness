@@ -134,6 +134,13 @@ def _parser() -> argparse.ArgumentParser:
     inspect.add_argument(
         "--exact", action="store_true", help="also flag other permitted candidates"
     )
+    inspect.add_argument(
+        "--examples",
+        type=int,
+        default=1,
+        metavar="N",
+        help="show up to N examples per category (default 1, maximum 2000)",
+    )
     inspect.add_argument("--format", choices=("text", "json", "markdown"), default="text")
     caller = sub.add_parser(
         "caller", help="generate or check a literal Rattle client", allow_abbrev=False
@@ -200,12 +207,14 @@ def main(argv: list[str] | None = None) -> int:
                 requirements,
                 _read(args.spec, records.MAX_FILE_BYTES) if args.spec else b"",
                 exact=args.exact,
+                examples_per_category=args.examples,
             )
             if test_lines:
                 audited["sha256"]["tests"] = hashlib.sha256(test_source).hexdigest()
                 audited["test_lines"] = sorted(test_lines.values())
-                for item in audited["examples"].values():
-                    item["test_line"] = test_lines[tuple(item["args"])]
+                for items in audited["findings"].values():
+                    for item in items:
+                        item["test_line"] = test_lines[tuple(item["args"])]
             sys.stdout.write(render_audit(audited, args.format))
             return int(any(audited["counts"].values()))
         if args.command == "caller":

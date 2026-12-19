@@ -15,7 +15,7 @@ rattle-witness audit "$seed/src/lib.rt" --tests is_leap_year --exact
 
 **For an independent check**, supply a [v1 record](format.md) with a nonempty list of required calls. Each case must have a nonempty `allowed` list and no `observed` field. Every listed answer must be possible under the contract. For a deterministic function, use one answer per call. Use the strings `"true"` and `"false"` for Boolean values. The [first day example](../examples/calendar/first-day.json) has one call and two candidates.
 
-**For a quick review of an existing library**, use `--tests FUNCTION` instead of a file. Witness reads direct, single-line assertions under a top-level `#[test]` function in the same source file. It records the lines it used. Supported forms include
+**For a quick review of an existing library**, use `--tests FUNCTION` instead of a file. Witness reads direct assertions under a top-level `#[test]` function in the same source file. It records the lines it used. Supported forms include
 
 ```rust
     assert!(is_leap_year(2024));
@@ -23,7 +23,7 @@ rattle-witness audit "$seed/src/lib.rt" --tests is_leap_year --exact
     assert_eq!(days_in_month(2024, 2), 29);
 ```
 
-Arguments and expected results must be integer or Boolean literals. The test attribute and function header occupy separate lines. The body uses four spaces or a tab and closes in column one. Duplicate assertions are folded together. Conflicting examples, absent selections and unsupported direct assertions produce an error. This narrow reader does not follow variables, expand macros, run tests or establish test coverage. Review the selected lines. Tests in the implementation repository can share its assumptions.
+Arguments and expected results must be integer or Boolean literals. A direct assertion starts on its own line and may span several lines, with an optional trailing comma. Locations refer to the start of each assertion. The reader skips line comments and the contents of quoted strings, including raw strings. A selected assertion inside a nested block is rejected because it may be conditional. Duplicate assertions are folded together. Conflicting examples, absent selections and unsupported direct assertions produce an error. This narrow reader does not follow variables, expand macros, run tests or establish test coverage. Review the selected lines. Tests in the implementation repository can share its assumptions.
 
 ## Interpret the report
 
@@ -35,11 +35,11 @@ Arguments and expected results must be integer or Boolean literals. The test att
 
 The default checks required answers only. With `--exact`, the checker also tries every other output in the record at each accepted call. When reading source tests, the candidates are both Boolean values or the distinct integer results in the extracted assertions. A single integer candidate cannot reveal another permitted result. Supply a record with additional candidates when the distinction matters.
 
-The report counts every finding and prints the first example in argument order per category. JSON includes the source, specification and requirements digests. Use `--format markdown` for a CI summary or `--format json` for automation. Exit 0 means no differences within this selection. Exit 1 indicates a finding. Exit 2 indicates missing, invalid or unsupported input.
+The report counts every finding and shows the first example in argument order per category. Set `--examples 60` to retain up to 60 examples per category. JSON includes the source, specification and requirements digests, the evaluated postconditions and their line numbers. The `examples` object keeps the first example for compatibility. The `findings` arrays hold the requested examples. Compare their lengths with `counts` to detect truncation. Raise the limit up to 2,000 per category within the 8 MiB detail budget. Use `--format markdown` for a CI summary or `--format json` for automation. Exit 0 means no differences within this selection. Exit 1 indicates a finding. Exit 2 indicates missing, invalid or unsupported input.
 
 ## Source subset
 
-The reader handles one unambiguous single-line signature, simple names, fixed-width signed or unsigned integers and booleans. Put each `requires` or `ensures` on a single line with braces and the function body's opening brace on the following line. Clause labels are optional. Expressions can use literals, argument names, `result`, parentheses, `≡`, `<`, `≤`, `≤ℤ`, `→`, `×`, `¬`, natural remainder with a positive divisor, `pos`, `neg_ℤ` and signed subtraction `-ℤ`. A supplied `--spec` can define unary natural-number predicates with a declaration of the form `abbrev pub P : ℕ → Type 0` and a one-line equation immediately below. Predicate bodies cannot call other predicates.
+The reader handles one unambiguous single-line signature, simple names, fixed-width signed or unsigned integers and booleans. Put each `requires` or `ensures` on a single line with braces and the function body's opening brace on the following line. Clause labels are optional. Expressions can use literals, argument names, `result`, parentheses, `≡`, `<`, `≤`, `≤ℤ`, `→`, `×`, `¬`, natural arithmetic with `+`, `*`, floor division `/` and remainder `%` (both require positive divisors), `pos`, `neg_ℤ` and signed subtraction `-ℤ`. A supplied `--spec` can define unary natural-number predicates with a declaration of the form `abbrev pub P : ℕ → Type 0` and a one-line equation immediately below. Predicate bodies cannot call other predicates. The multiplicative operators bind more tightly than addition. Each group associates left to right. The reader evaluates mathematical integers without machine wrapping.
 
 Use reviewed, well-typed sources. The reader does not resolve modules, validate imports, check full AnTT types, parse arbitrary Rust syntax or evaluate function bodies. Supply the actual specification file imported by the function. Block comments and unknown evaluated expressions are rejected. Inputs are limited to 1 MiB per file, 128 tokens per expression and 250,000 candidate pairs. Run native Rattle separately to check proofs and runtime results.
 

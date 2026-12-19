@@ -10,10 +10,11 @@ import re
 from dataclasses import dataclass
 
 from .records import Scalar
+from .source_text import code_only
 
 NAME = r"[A-Za-z_][A-Za-z_0-9]*"
 TYPE = r"(?:[ui](?:8|16|32|64|128)|bool)"
-TOKEN = re.compile(rf"neg_ℤ|≤ℤ|-ℤ|{NAME}|[0-9]+|[≡≤<→×¬%()]")
+TOKEN = re.compile(rf"neg_ℤ|≤ℤ|-ℤ|{NAME}|[0-9]+|[≡≤<→×¬%()+*/]")
 MAX_TOKENS = 128
 Value = int | bool
 Environment = dict[str, Value]
@@ -90,31 +91,43 @@ class Expression:
         return left
 
     def comparison(self) -> Value:
-        left = self.difference()
+        left = self.additive()
         if self.take("≡"):
-            right = self.difference()
+            right = self.additive()
             if type(left) is not type(right):
                 raise ValueError("incompatible equality operands")
             return left == right
         if self.take("≤") or self.take("≤ℤ"):
-            return _integer(left) <= _integer(self.difference())
+            return _integer(left) <= _integer(self.additive())
         if self.take("<"):
-            return _integer(left) < _integer(self.difference())
+            return _integer(left) < _integer(self.additive())
         return left
 
-    def difference(self) -> Value:
-        left = self.modulo()
+    def additive(self) -> Value:
+        left = self.multiplicative()
         if self.take("-ℤ"):
-            return _integer(left) - _integer(self.modulo())
+            return _integer(left) - _integer(self.multiplicative())
+        while self.take("+"):
+            first, second = _integer(left), _integer(self.multiplicative())
+            if first < 0 or second < 0:
+                raise ValueError("natural addition requires nonnegative operands")
+            left = first + second
         return left
 
-    def modulo(self) -> Value:
+    def multiplicative(self) -> Value:
         left = self.atom()
-        while self.take("%"):
-            num, den = _integer(left), _integer(self.atom())
-            if num < 0 or den <= 0:
-                raise ValueError("only natural remainder with a positive divisor is supported")
-            left = num % den
+        while self.i < len(self.words) and self.words[self.i] in ("*", "/", "%"):
+            op = self.words[self.i]
+            self.i += 1
+            first, second = _integer(left), _integer(self.atom())
+            if first < 0 or second < 0:
+                raise ValueError("natural arithmetic requires nonnegative operands")
+            if op == "*":
+                left = first * second
+            elif second == 0:
+                raise ValueError("division and remainder require a positive divisor")
+            else:
+                left = first // second if op == "/" else first % second
         return left
 
     def atom(self) -> Value:
@@ -208,9 +221,7 @@ def extract(source: str, function: str, spec: str = "") -> Contract:
     """Read one single-line signature followed by one clause per line."""
     if not re.fullmatch(NAME, function):
         raise ValueError("expected a simple function name")
-    if "/*" in source or "*/" in source:
-        raise ValueError("block comments are unsupported")
-    lines = [s.split("//", 1)[0].strip() for s in source.splitlines()]
+    lines = [line.strip() for line in code_only(source).split("\n")]
     mentions = [i for i, s in enumerate(lines) if re.search(rf"\bfn\s+{function}\b", s)]
     if len(mentions) != 1:
         raise ValueError(f"expected one declaration of {function}")

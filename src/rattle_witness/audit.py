@@ -12,6 +12,8 @@ from .clauses import Clause, extract, literal
 
 SCOPE = "Finite scalar clauses only. No program execution or proof checking."
 MAX_PAIRS = 250_000
+MAX_EXAMPLES = 2000
+MAX_DETAIL_BYTES = 8 * records.MAX_FILE_BYTES
 LABELS = {
     "blocked_calls": "precondition excludes a required call",
     "excluded_results": "postcondition excludes a required result",
@@ -20,9 +22,16 @@ LABELS = {
 
 
 def audit(
-    source: bytes, requirements: bytes, spec: bytes = b"", *, exact: bool = False
+    source: bytes,
+    requirements: bytes,
+    spec: bytes = b"",
+    *,
+    exact: bool = False,
+    examples_per_category: int = 1,
 ) -> dict[str, Any]:
     """Require every listed answer, optionally ruling out all other candidates."""
+    if type(examples_per_category) is not int or not 1 <= examples_per_category <= MAX_EXAMPLES:
+        raise ValueError(f"examples per category must be between 1 and {MAX_EXAMPLES}")
     record = records.loads(requirements)
     if any(c.allowed is None or c.observed is not None for c in record.cases):
         raise ValueError("audit expects callable examples without observations")
@@ -36,7 +45,8 @@ def audit(
     if pairs > MAX_PAIRS:
         raise ValueError(f"audit exceeds {MAX_PAIRS} candidate pairs")
     counts = dict.fromkeys(LABELS, 0)
-    examples: dict[str, Any] = {}
+    findings: dict[str, list[dict[str, Any]]] = {}
+    detail_bytes = 0
 
     def record_finding(
         category: str,
@@ -44,14 +54,21 @@ def audit(
         failures: list[Clause],
         output: records.Scalar | None = None,
     ) -> None:
+        nonlocal detail_bytes
         counts[category] += 1
-        if category not in examples:
-            examples[category] = {
-                "args": list(case.args),
-                "output": output,
-                "expected": sorted(case.allowed or ()),
-                "failed": [{"line": c.line, "clause": c.text} for c in failures],
-            }
+        items = findings.setdefault(category, [])
+        if len(items) >= examples_per_category:
+            return
+        item = {
+            "args": list(case.args),
+            "output": output,
+            "expected": sorted(case.allowed or ()),
+            "failed": [{"line": c.line, "clause": c.text} for c in failures],
+        }
+        detail_bytes += len(json.dumps(item, ensure_ascii=True))
+        if detail_bytes > MAX_DETAIL_BYTES:
+            raise ValueError("finding details exceed 8 MiB, request fewer examples")
+        items.append(item)
 
     checked = 0
     for case in sorted(record.cases, key=lambda c: c.args):
@@ -75,7 +92,10 @@ def audit(
         "pairs_checked": checked,
         "exact": exact,
         "counts": counts,
-        "examples": examples,
+        "examples": {key: items[0] for key, items in findings.items()},
+        "findings": findings,
+        "examples_per_category": examples_per_category,
+        "postconditions": [{"line": c.line, "clause": c.text} for c in contract.ensures],
         "sha256": {
             name: hashlib.sha256(data).hexdigest()
             for name, data in (("source", source), ("requirements", requirements), ("spec", spec))
@@ -94,17 +114,24 @@ def render_audit(report: dict[str, Any], output_format: str) -> str:
     ]
     if "test_lines" in report:
         lines.append("Literal test lines  " + ", ".join(map(str, report["test_lines"])))
-    for key, item in report["examples"].items():
-        args = ", ".join(map(str, item["args"]))
-        value = "" if item["output"] is None else f" → {item['output']}"
-        lines.append(f"{report['counts'][key]} × {LABELS[key]}")
-        lines.append(f"  {fn}({args}){value}")
-        if "test_line" in item:
-            lines.append(f"  Required by test on line {item['test_line']}")
+    for key, items in report["findings"].items():
+        count = report["counts"][key]
+        lines.append(f"{count} × {LABELS[key]}")
+        for item in items:
+            args = ", ".join(map(str, item["args"]))
+            value = "" if item["output"] is None else f" → {item['output']}"
+            lines.append(f"  {fn}({args}){value}")
+            if "test_line" in item:
+                lines.append(f"  Required by test on line {item['test_line']}")
+            if key == "extra_results":
+                lines.append(f"  Expected one of {json.dumps(item['expected'])}")
+            for failure in item["failed"]:
+                lines.append(f"  Line {failure['line']}  {failure['clause']}")
         if key == "extra_results":
-            lines.append(f"  Expected one of {json.dumps(item['expected'])}")
-        for failure in item["failed"]:
-            lines.append(f"  Line {failure['line']}  {failure['clause']}")
+            locations = ", ".join(str(c["line"]) for c in report["postconditions"])
+            lines.append(f"  Satisfies all postconditions on lines {locations}")
+        if len(items) < count:
+            lines.append(f"  Showing {len(items)} of {count}. Use --examples to show more.")
     if not report["examples"]:
         lines.append("All supplied requirements matched.")
     lines.extend(["", SCOPE])
