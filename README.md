@@ -2,8 +2,53 @@
 
 [![Tests](https://github.com/burhankhatri/rattle-witness/actions/workflows/test.yml/badge.svg)](https://github.com/burhankhatri/rattle-witness/actions/workflows/test.yml)
 [![Native Rattle](https://github.com/burhankhatri/rattle-witness/actions/workflows/native.yml/badge.svg)](https://github.com/burhankhatri/rattle-witness/actions/workflows/native.yml)
+[![Calendar](https://github.com/burhankhatri/rattle-witness/actions/workflows/calendar.yml/badge.svg)](https://github.com/burhankhatri/rattle-witness/actions/workflows/calendar.yml)
 
-**Which result did this change make legal?** Rattle Witness compares two finite descriptions of a function's contract and prints a concrete example.
+**Can a proved function return an answer your tests forbid?** Witness checks Rattle contracts against concrete examples and points to the clause or test behind a disagreement.
+
+## A real calendar error
+
+In [rattle-seeds `civil_time` at 4e7ee0d](https://github.com/apenugon/rattle-seeds/blob/4e7ee0d92c29f66f9c19b4340a8e11a98b28b30d/civil_time/src/lib.rt#L88-L102), January 1 of year zero and January 1 of year one produce the same Unix day. The written contract excludes the correct answer for all 60 days before March of year zero.
+
+| Native Rattle build | Valid dates checked | Wrong results |
+| --- | ---: | ---: |
+| Unchanged library | 3,652,425 | 60 |
+| Our proposed repair | 3,652,425 | 0 |
+
+Both builds passed Rattle's checks. [Read the case study](examples/calendar/README.md) · [Inspect the native run](https://github.com/burhankhatri/rattle-witness/actions/runs/50543453163) · [Review the patch](examples/calendar/year-zero.patch)
+
+### Try it in a checkout
+
+Python 3.11+ with no runtime dependencies. These two examples intentionally return exit code 1.
+
+```sh
+seed=third_party/rattle-seeds/civil_time
+PYTHONPATH=src python3 -m rattle_witness audit "$seed/src/lib.rt" \
+  examples/calendar/first-day.json --spec "$seed/specs/Lib.antt" --exact
+```
+
+```text
+days_from_civil  |  1 calls  ·  2 results checked  ·  exact within candidates
+1 × postcondition excludes a required result
+  days_from_civil(0, 1, 1) → -719528
+  Line 96  neg_ℤ (pos 719468) ≤ℤ result
+1 × postcondition permits an unwanted result
+  days_from_civil(0, 1, 1) → -719162
+  Expected one of [-719528]
+
+Finite scalar clauses only. No program execution or proof checking.
+```
+
+**Already have tests?** Use their literal assertions as expectations. This second example needs no JSON. It finds two cases where the leap-year contract permits the opposite of what the library's own tests require. The leap-year implementation itself is correct on both cases.
+
+```sh
+PYTHONPATH=src python3 -m rattle_witness audit \
+  third_party/rattle-seeds/civil_time/src/lib.rt --tests is_leap_year --exact
+```
+
+[Source audit](docs/source-audit.md) covers a small subset of scalar clauses and literal assertions. It checks candidate results without running programs. The native workflow independently measures actual behavior.
+
+## Compare two finite contracts
 
 [We ran this experiment in Rattle](evidence/README.md). The original implementation of `max(1, 2)` returned 2 before and after we weakened its contract to require only an upper bound. A replacement that always returns 255 passed the weaker contract and failed the original one.
 
@@ -18,9 +63,9 @@ newly allowed          1   max(1, 2) may now return 255
 Finite records only. No Rattle proof or program execution.
 ```
 
-## Try it locally
+### Install the CLI
 
-Python 3.11+ with no runtime dependencies. From the checkout, run
+From the checkout, run
 
 ```sh
 python3 -m venv .venv
@@ -71,9 +116,9 @@ rattle-witness caller examples/max/base.json --crate exact --args 1 2 --out nati
 
 ## Evidence and scope
 
-The CLI operates on explicit finite JSON records. It does not infer semantics from source, execute a supplied program or certify a Rattle proof. The report is only as reliable as the recorded permissions, observations and domain. The [native study](research/NATIVE-PROTOCOL.md) tests the stronger claim separately.
+The compare and replay commands use explicit finite JSON records. The audit command reads a limited source subset. Neither path executes supplied programs or certifies Rattle proofs. The report is only as reliable as the recorded permissions, observations and domain. The [native study](research/NATIVE-PROTOCOL.md) tests the stronger claim separately.
 
-The [research suite](research/README.md) exhausts 65,536 pairs of byte inputs for maximum. Weakening equality to an upper bound adds 5,559,680 possible input/output combinations. A separate experiment checks all 2,016 single alphabet swaps in a synthetic Base64 codec. Two full-alphabet fixtures catch the 1,430 swaps missed by the initial 20 cases. These are planted changes, not findings about upstream code.
+The [research suite](research/README.md) exhausts 65,536 pairs of byte inputs for maximum. Weakening equality to an upper bound adds 5,559,680 possible input/output combinations. A separate experiment checks all 2,016 single alphabet swaps in a synthetic Base64 codec. Two full-alphabet fixtures catch the 1,430 swaps missed by the initial 20 cases. The maximum and Base64 experiments use planted changes. The calendar finding comes from the original upstream source.
 
 ```sh
 python -B -m unittest discover -s tests
