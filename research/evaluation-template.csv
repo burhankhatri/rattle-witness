@@ -1,0 +1,1 @@
+case_id,project,base_revision,head_revision,family,comparator,tool_revision,host_id,run_id,cold_or_warm,timeout_seconds,elapsed_seconds,setup_minutes,review_minutes,result,witness_reference,evidence_reference,independent_label,label_status,notes

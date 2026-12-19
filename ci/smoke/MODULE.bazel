@@ -1,0 +1,2 @@
+module(name = "witness_smoke")
+bazel_dep(name = "rattle")

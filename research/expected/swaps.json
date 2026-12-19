@@ -1,0 +1,47 @@
+{
+  "baseline": {
+    "alphabet": "standard",
+    "cases": 22,
+    "passed": true
+  },
+  "bc_swap": {
+    "indices": [
+      1,
+      2
+    ],
+    "one_byte": {
+      "input_hex": "04",
+      "standard": "BA==",
+      "swapped": "CA=="
+    },
+    "pair": "B/C",
+    "passes_original": true
+  },
+  "experiment": "synthetic Python only",
+  "input": {
+    "first_20_cases": 20,
+    "first_20_sha256": "0636a6a320512ccc1277b01733539cf35a662572a026555098efccf3452b6bad",
+    "full_22_cases": 22,
+    "full_22_sha256": "ee030b7fd915cf18548387a58ac1a4c2ccd89176cb8b17dc344493d644196498"
+  },
+  "round_trips": {
+    "standard_encode_swapped_decode": 248,
+    "standard_self": 256,
+    "swapped_encode_standard_decode": 248,
+    "swapped_self": 256,
+    "total": 256
+  },
+  "suites": {
+    "expanded_22": {
+      "cases": 22,
+      "detected": 2016,
+      "missed": 0
+    },
+    "original_20": {
+      "cases": 20,
+      "detected": 586,
+      "missed": 1430
+    }
+  },
+  "total_pairs": 2016
+}

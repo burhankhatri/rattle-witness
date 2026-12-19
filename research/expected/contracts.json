@@ -1,0 +1,126 @@
+{
+  "cases": {
+    "b64_body_only": {
+      "base_body_violations": 0,
+      "different_results_on_shared_inputs": 8,
+      "example_new_pair": null,
+      "first_lost_input": null,
+      "gained_inputs": 0,
+      "head_body_violations": 8,
+      "input_count": 256,
+      "lost_inputs": 0,
+      "newly_allowed_pairs": 0,
+      "newly_forbidden_pairs": 0,
+      "output_count": 256,
+      "shared_inputs": 256
+    },
+    "b64_equivalent": {
+      "base_body_violations": 0,
+      "different_results_on_shared_inputs": 0,
+      "example_new_pair": null,
+      "first_lost_input": null,
+      "gained_inputs": 0,
+      "head_body_violations": 0,
+      "input_count": 256,
+      "lost_inputs": 0,
+      "newly_allowed_pairs": 0,
+      "newly_forbidden_pairs": 0,
+      "output_count": 256,
+      "shared_inputs": 256
+    },
+    "b64_joint_change": {
+      "base_body_violations": 0,
+      "different_results_on_shared_inputs": 8,
+      "example_new_pair": [
+        4,
+        "CA=="
+      ],
+      "first_lost_input": null,
+      "gained_inputs": 0,
+      "head_body_violations": 0,
+      "input_count": 256,
+      "lost_inputs": 0,
+      "newly_allowed_pairs": 8,
+      "newly_forbidden_pairs": 8,
+      "output_count": 256,
+      "shared_inputs": 256
+    },
+    "b64_restricted_input": {
+      "base_body_violations": 0,
+      "different_results_on_shared_inputs": 0,
+      "example_new_pair": null,
+      "first_lost_input": 128,
+      "gained_inputs": 0,
+      "head_body_violations": 0,
+      "input_count": 256,
+      "lost_inputs": 128,
+      "newly_allowed_pairs": 0,
+      "newly_forbidden_pairs": 0,
+      "output_count": 256,
+      "shared_inputs": 128
+    },
+    "b64_weakened": {
+      "base_body_violations": 0,
+      "different_results_on_shared_inputs": 0,
+      "example_new_pair": [
+        251,
+        "/w=="
+      ],
+      "first_lost_input": null,
+      "gained_inputs": 0,
+      "head_body_violations": 0,
+      "input_count": 256,
+      "lost_inputs": 0,
+      "newly_allowed_pairs": 65280,
+      "newly_forbidden_pairs": 0,
+      "output_count": 256,
+      "shared_inputs": 256
+    },
+    "max_alternate_body": {
+      "base_body_violations": 0,
+      "different_results_on_shared_inputs": 65025,
+      "example_new_pair": [
+        [
+          1,
+          2
+        ],
+        255
+      ],
+      "first_lost_input": null,
+      "gained_inputs": 0,
+      "head_body_violations": 0,
+      "input_count": 65536,
+      "lost_inputs": 0,
+      "newly_allowed_pairs": 5559680,
+      "newly_forbidden_pairs": 0,
+      "output_count": 256,
+      "shared_inputs": 65536
+    },
+    "max_weakened": {
+      "base_body_violations": 0,
+      "different_results_on_shared_inputs": 0,
+      "example_new_pair": [
+        [
+          1,
+          2
+        ],
+        255
+      ],
+      "first_lost_input": null,
+      "gained_inputs": 0,
+      "head_body_violations": 0,
+      "input_count": 65536,
+      "lost_inputs": 0,
+      "newly_allowed_pairs": 5559680,
+      "newly_forbidden_pairs": 0,
+      "output_count": 256,
+      "shared_inputs": 65536
+    }
+  },
+  "domains": {
+    "b64": "One byte in. Only the 256 canonical one-byte Base64 words as results.",
+    "max": "All ordered byte pairs and all byte results."
+  },
+  "experiment": "finite-contract-model/v1",
+  "scope": "Handwritten finite Python models. No native compilation or Rattle verdict."
+}

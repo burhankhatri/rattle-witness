@@ -1,0 +1,6 @@
+// Check the compiler and the process exit channel before testing a library.
+fn main() -> u8
+    ensures { result ≡ 2 }
+{
+    2
+}
