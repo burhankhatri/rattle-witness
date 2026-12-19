@@ -1,0 +1,39 @@
+--- a/civil_time/src/lib.rt
++++ b/civil_time/src/lib.rt
+@@ -1,2 +1,3 @@
+ // Copyright 2026 maraca contributors
++// Modified by Rattle Witness for year zero.
+ // SPDX-License-Identifier: Apache-2.0
+@@ -62,3 +63,3 @@
+ /// Howard Hinnant's branchless `O(1)` conversion from civil `(year, month, day)`
+-/// (`0 <= year <= 9999`, `1 <= month <= 12`, `1 <= day <= 31`) to days since `0000-03-01`
++/// (`0 <= year <= 9999`, `1 <= month <= 12`, `1 <= day <= 31`) on or after `0000-03-01`
+ /// (unsigned shifted epoch; subtract `719_468` for Unix epoch `1970-01-01`).
+@@ -70,2 +71,3 @@
+     requires { ValidDay day }
++    requires { (year ≡ 0) → 3 ≤ month }
+     ensures { result ≤ 3652425 }
+@@ -95,3 +97,5 @@
+     requires { ValidDay day }
+-    ensures { neg_ℤ (pos 719468) ≤ℤ result }
++    ensures { neg_ℤ (pos 719528) ≤ℤ result }
++    ensures { (year ≡ 0) → (month ≡ 1) → result ≡ (pos day -ℤ pos 719529) }
++    ensures { (year ≡ 0) → (month ≡ 2) → result ≡ (pos day -ℤ pos 719498) }
+     ensures { result ≤ℤ pos 2932957 }
+@@ -99,2 +103,11 @@
+ {
++    // These two months precede the unsigned helper's epoch.
++    if year == 0 {
++        if month == 1 {
++            return (day as i64) - 719529;
++        }
++        if month == 2 {
++            return (day as i64) - 719498;
++        }
++    }
+     let z = days_since_0000_03_01(year, month, day);
+@@ -154,3 +167,3 @@
+     requires { ValidClock dt.hour dt.minute dt.second }
+-    ensures { neg_ℤ (pos 62162035200) ≤ℤ result }
++    ensures { neg_ℤ (pos 62167219200) ≤ℤ result }
+     ensures { result ≤ℤ pos 253407571199 }

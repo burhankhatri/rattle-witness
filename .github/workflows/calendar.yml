@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'native/calendar/**'
+      - 'examples/calendar/year-zero.patch'
       - 'third_party/rattle-seeds/**'
       - '.github/workflows/calendar.yml'
 permissions:
@@ -29,7 +30,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/bazel-disk
           key: native-${{ hashFiles('ci/bootstrap.sh') }}-stdlib
-      - name: Build the unchanged calendar library and run the five checks
+      - name: Check five dates on the unmodified library, then on the proposed repair
         run: native/calendar/check.sh "$RUNNER_TEMP/toolchain/upstream/rattle" "$RUNNER_TEMP/calendar"
       - name: Archive results and diagnostics
         if: ${{ always() }}

@@ -28,9 +28,19 @@ RULE
 build=(bazel --batch build --color=no --jobs=2 --sandbox_default_allow_network=false
        "--override_module=rattle=$module")
 if [[ -n ${RATTLE_DISK_CACHE:-} ]]; then build+=("--disk_cache=$RATTLE_DISK_CACHE"); fi
-"${build[@]}" //probe:probe 2>&1 | tee "$out/build.log"
-sha256sum < bazel-bin/probe/probe > "$out/probe.sha256"
-status=0
-timeout 10s bazel-bin/probe/probe || status=$?
-printf 'Probe exit %s\n' "$status" | tee "$out/result.txt"
-test "$status" = 0
+run_probe() {
+    local label=$1 status=0
+    mkdir "$out/$label"
+    sha256sum civil_time/src/lib.rt probe/src/main.rt > "$out/$label/sources.sha256"
+    "${build[@]}" //probe:probe 2>&1 | tee "$out/$label/build.log"
+    sha256sum < bazel-bin/probe/probe > "$out/$label/probe.sha256"
+    timeout 10s bazel-bin/probe/probe || status=$?
+    printf 'Probe exit %s\n' "$status" | tee "$out/$label/result.txt"
+    test "$status" = 0
+}
+run_probe original
+# Change the two expected boundary results only. The other three calls stay fixed.
+patch --batch --fuzz=0 -p1 < "$here/../../examples/calendar/year-zero.patch"
+sed -i -e '/days_from_civil(0, 1, 1)/s/-719162/-719528/' \
+       -e '/days_from_civil(0, 2, 29)/s/-719103/-719469/' probe/src/main.rt
+run_probe repaired

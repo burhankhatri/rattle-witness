@@ -11,6 +11,7 @@ on:
     paths:
       - 'ci/**'
       - 'native/**'
+      - '!native/calendar/**'
       - 'src/rattle_witness/caller.py'
       - 'examples/max/base.json'
       - 'research/base64-22.jsonl'
