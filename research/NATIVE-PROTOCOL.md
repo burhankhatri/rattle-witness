@@ -1,7 +1,7 @@
 # Native experiment 01 | Protocol to freeze before execution
 
-**Status**
-Proposed. No native run or third-party trial has been performed. None of the labels below identifies a pre-existing build target. Create the small targets in an isolated research checkout only after reviewing the source.
+**Design record**
+This protocol was written before the implementation. See the [native maximum case](../native/max/README.md), [Base64 replay](../native/base64/README.md) and [workflow history](https://github.com/burhankhatri/rattle-witness/actions/workflows/native.yml) for execution evidence. The proposed independent evaluation has not been performed.
 
 ## Sources to pin
 

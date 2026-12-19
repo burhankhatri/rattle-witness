@@ -1,0 +1,12 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+// Adapted for the Rattle Witness maximum experiment.
+
+//! Original maximum body, checked only against the upper-bound relation.
+
+#[total]
+pub fn max(x: u8, y: u8) -> u8
+    ensures { specs.upper_bound_max x y result }
+{
+    if x < y { y } else { x }
+}

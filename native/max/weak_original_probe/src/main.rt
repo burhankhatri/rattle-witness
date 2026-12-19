@@ -1,0 +1,8 @@
+//! Runtime B probe. Its exit status is the observed library result.
+
+use weak_original::max;
+
+#[total]
+fn main() -> u8 {
+    max(1, 2)
+}

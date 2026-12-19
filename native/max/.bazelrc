@@ -1,0 +1,4 @@
+# Keep proof actions hermetic. Bazel module downloads still need to be
+# populated before an offline replay.
+build --sandbox_default_allow_network=false
+build --incompatible_strict_action_env

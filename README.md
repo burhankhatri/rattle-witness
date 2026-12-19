@@ -50,6 +50,16 @@ rattle-witness replay run.json examples/base64/base.json examples/base64/joint-s
 
 A comparison exits 1 by default for lost calls, newly permitted results or violations. Invalid evidence exits 2. Reports are created exclusively. A replay recomputes the findings and checks both input hashes. See the [record format and policy guide](docs/format.md) or [export records from Python](examples/export_max.py).
 
+## Check a real Rattle client
+
+Generate a separate caller from a reviewed example, then check the exact generated source before a native build. This command compares the three checked-in client files without executing Rattle.
+
+```sh
+rattle-witness caller examples/max/base.json --crate exact --args 1 2 --out native/max/exact_caller --check
+```
+
+[Caller generation](docs/callers.md) covers a narrow u8 signature. The [maximum experiment](native/max/README.md) checks an alternative implementation and deliberate proof failures. A separate [Base64 replay](native/base64/README.md) builds the pinned workshop CLI and exercises 534 calls.
+
 ## Evidence and scope
 
 The CLI operates on explicit finite JSON records. It does not infer semantics from source, execute a supplied program or certify a Rattle proof. The report is only as reliable as the recorded permissions, observations and domain. The [native study](research/NATIVE-PROTOCOL.md) tests the stronger claim separately.

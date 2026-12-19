@@ -1,0 +1,12 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+// Adapted for the Rattle Witness maximum experiment.
+
+//! Deliberate D mutation: the exact relation must reject this body.
+
+#[total]
+pub fn max(x: u8, y: u8) -> u8
+    ensures { specs.exact_max x y result }
+{
+    255
+}

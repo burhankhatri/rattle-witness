@@ -1,0 +1,8 @@
+//! Deliberate C mutation: always return 255 under the weak relation.
+
+#[total]
+pub fn max(x: u8, y: u8) -> u8
+    ensures { specs.upper_bound_max x y result }
+{
+    255
+}

@@ -39,3 +39,5 @@ jobs:
           test "$result" = 1
           rattle-witness replay "$RUNNER_TEMP/report.json" "$RUNNER_TEMP/base.json" \
             "$RUNNER_TEMP/head.json" --fail-on never --format markdown >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify generated client sources without a compiler
+        run: native/max/check.sh --static-only

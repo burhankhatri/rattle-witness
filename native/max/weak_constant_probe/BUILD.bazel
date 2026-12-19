@@ -1,0 +1,9 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "weak_constant_probe",
+    deps = [
+        "//weak_constant",
+        "@rattle//library/std",
+    ],
+)

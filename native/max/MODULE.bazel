@@ -1,0 +1,5 @@
+module(name = "rattle_max_witness")
+
+# The native harness supplies the pinned checkout with
+# --override_module=rattle=/abs/path/to/rattle/rattle.
+bazel_dep(name = "rattle")

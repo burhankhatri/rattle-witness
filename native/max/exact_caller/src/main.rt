@@ -1,0 +1,9 @@
+// Generated from the reviewed baseline. Check the call and literal together.
+use exact::max;
+
+#[total]
+fn main() -> u8
+    ensures { result ≡ 2 }
+{
+    max(1, 2)
+}

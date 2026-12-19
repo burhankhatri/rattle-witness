@@ -1,0 +1,7 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+use Rattle.weak_caller.crate.needs as needs
+
+pub main {𝓁} : needs.main-needs {𝓁}
+main = record { returns = λ known. known.max.ensures.value }

@@ -1,0 +1,2 @@
+# The case study is split into one Bazel package per crate. This root package
+# intentionally has no target; use check.sh for the four conditions.

@@ -1,0 +1,22 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+-- Adapted for the Rattle Witness maximum experiment.
+
+-- The exact relation is intentionally named separately from the weak one.
+-- These imports are also the imports used by the checked witness below.
+from Prim.Native.Nat use ℕ
+from native.Bool use ltb
+from std.Bool use cond
+from std.Path use ◌≡◌, refl
+from Prim use ⊥, grind_qf
+
+abbrev pub exact_max : ℕ → ℕ → ℕ → Type 0
+exact_max x y result = result ≡ cond (ltb x y) y x
+
+-- Independent finite witnesses for the review boundary.
+abbrev pub exact_witness_1_2_2 : exact_max 1 2 2
+exact_witness_1_2_2 = refl
+
+-- The old relation excludes the value admitted by the weak relation.
+abbrev pub exact_excludes_1_2_255 : exact_max 1 2 255 → ⊥
+exact_excludes_1_2_255 = λ known. grind_qf

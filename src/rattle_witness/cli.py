@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__, records
+from .caller import generate
 from .finite import compare
 from .snapshot import snapshot
 
@@ -109,6 +110,20 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="rattle-witness", description=__doc__, allow_abbrev=False)
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
+    caller = sub.add_parser(
+        "caller", help="generate or check a literal Rattle client", allow_abbrev=False
+    )
+    caller.add_argument("base", type=Path, help="independently reviewed v1 file")
+    caller.add_argument("--crate", required=True, help="local library target //NAME:NAME")
+    caller.add_argument(
+        "--args", type=int, nargs="+", required=True, help="one to three byte literals"
+    )
+    caller.add_argument(
+        "--out", type=Path, required=True, help="new client directory inside your Bazel module"
+    )
+    caller.add_argument(
+        "--check", action="store_true", help="compare existing source files without writing"
+    )
     for name, help_text in (
         ("demo", "show a weaker maximum contract with unchanged results"),
         ("compare", "compare two v1 JSON records"),
@@ -143,6 +158,16 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
+        if args.command == "caller":
+            record = records.loads(_read(args.base, records.MAX_FILE_BYTES))
+            generate(
+                record, tuple(args.args), crate=args.crate, directory=args.out, check=args.check
+            )
+            print(
+                ("Matched" if args.check else "Generated")
+                + " client source. Native verification is separate."
+            )
+            return 0
         if args.command == "demo":
             base, head = _demo()
         else:

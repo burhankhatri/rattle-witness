@@ -1,0 +1,11 @@
+-- The weakened relation is a distinct reviewed predicate.
+from Prim.Native.Nat use ℕ, ◌≤◌
+
+from Prim use grind_qf
+
+abbrev pub upper_bound_max : ℕ → ℕ → ℕ → Type 0
+upper_bound_max x y result = (x ≤ result) × (y ≤ result)
+
+-- This is the concrete C witness: the weak relation permits 255 at (1, 2).
+abbrev pub upper_bound_witness_1_2_255 : upper_bound_max 1 2 255
+upper_bound_witness_1_2_255 = grind_qf

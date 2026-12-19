@@ -1,0 +1,5 @@
+# Source attribution
+
+The exact and upper-bound branches adapt the [maximum function](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/tests/programs/separate/a/src/lib.rt), [branch proof](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/tests/programs/separate/a/proofs/Lib.antt) and [specification](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/tests/programs/separate/a/specs/Lib.antt) from Anthropic’s Rattle test suite.
+
+The experiment separates implementations into packages, changes the contract to explicit relational predicates, adds concrete inclusion and exclusion claims and includes deliberately altered controls. See the upstream [Apache 2.0 license](../../third_party/rattle/LICENSE) and [notice](../../third_party/rattle/NOTICE) for the adapted parts. The [original notice directory](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56) lists the rest of the upstream project’s dependencies.

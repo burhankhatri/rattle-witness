@@ -1,0 +1,8 @@
+//! Runtime C probe. Its exit status is the observed library result.
+
+use weak_constant::max;
+
+#[total]
+fn main() -> u8 {
+    max(1, 2)
+}

@@ -1,11 +1,19 @@
 name: Native Rattle
 on:
   workflow_dispatch:
+    inputs:
+      fresh:
+        description: Skip restoring the standard library disk cache
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
       - 'ci/**'
       - 'native/**'
+      - 'src/rattle_witness/caller.py'
+      - 'examples/max/base.json'
+      - 'research/base64-22.jsonl'
       - '.github/workflows/native.yml'
 permissions:
   contents: read
@@ -24,17 +32,47 @@ jobs:
           echo "$RUNNER_TEMP/toolchain/bin" >> "$GITHUB_PATH"
           echo "RATTLE=$RUNNER_TEMP/toolchain/upstream/rattle" >> "$GITHUB_ENV"
           echo "USE_BAZEL_VERSION=9.3.1" >> "$GITHUB_ENV"
-          echo "build --jobs=2" >> "$HOME/.bazelrc"
+          echo "RATTLE_DISK_CACHE=$RUNNER_TEMP/bazel-disk" >> "$GITHUB_ENV"
           echo "build --disk_cache=$RUNNER_TEMP/bazel-disk" >> "$HOME/.bazelrc"
-      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+      - name: Restore standard library build
+        id: cache
+        if: ${{ !inputs.fresh }}
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: ${{ runner.temp }}/bazel-disk
-          key: native-${{ hashFiles('ci/bootstrap.sh') }}-${{ github.sha }}
+          key: native-${{ hashFiles('ci/bootstrap.sh') }}-stdlib
           restore-keys: native-${{ hashFiles('ci/bootstrap.sh') }}-
       - name: Build and execute a fixed-result program
+        id: smoke
         run: ci/smoke.sh "$RATTLE"
       - name: Save pinned standard library build
+        if: ${{ !inputs.fresh && steps.cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: ${{ runner.temp }}/bazel-disk
-          key: native-${{ hashFiles('ci/bootstrap.sh') }}-${{ github.sha }}
+          key: native-${{ hashFiles('ci/bootstrap.sh') }}-stdlib
+      - name: Check the exact and weakened maximum contracts
+        run: native/max/check.sh --rattle "$RATTLE" --out "$RUNNER_TEMP/evidence/max"
+      - name: Test the workshop Base64 CLI on 534 calls
+        if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
+          native/base64/check.sh "$RATTLE" | tee "$RUNNER_TEMP/evidence/base64.txt"
+      - name: Retain evidence and diagnostics without binaries
+        if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: native-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/evidence
+          retention-days: 14
+          if-no-files-found: error
+      - name: Compare the native observations over the two reviewed candidate outputs
+        if: success()
+        env:
+          PYTHONPATH: src
+        shell: bash
+        run: |
+          data="$RUNNER_TEMP/evidence/max"
+          python3 -m rattle_witness compare "$data/exact.json" "$data/weak_original.json" \
+            --require-observed --fail-on never --format markdown >> "$GITHUB_STEP_SUMMARY"
