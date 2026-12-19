@@ -73,14 +73,20 @@ def check_diagnostic(target: str, output: str) -> bool:
     theorem = f"Checking the theorem of //{target}:{target} failed"
     if theorem not in output:
         return False
-    return bool(
-        re.search(
-            r"TypeMismatch|type mismatch|goal returns|returns-clause|"
-            r"has goals that proofs/ doesn't answer|expected type",
-            output,
-            re.I,
+    if target == "weak_caller":
+        return (
+            "known.max.ensures.value" in output
+            and "Path ℕ known.max.result 2" in output
+            and "1 ≤ known.max.result × 2 ≤ known.max.result" in output
         )
-    )
+    if target == "exact_bad":
+        return (
+            "goal returns" in output
+            and "specs.exact_max x y result" in output
+            and "result = 255" in output
+            and "the goal does not follow" in output
+        )
+    return False
 
 
 def native(module: Path, out: Path) -> None:

@@ -30,8 +30,12 @@ check_library() (
         tail -135 "$out/$name/positive.log" >&2
         exit 1
     fi
-    sha256sum bazel-bin/witness_cases/witness_cases | tee "$out/$name/binary.sha256"
-    timeout 10s ./bazel-bin/witness_cases/witness_cases
+    # Coilback deliberately disables Bazel's workspace convenience symlinks.
+    bin=$(bazel --batch info "--override_module=rattle=$module" bazel-bin)
+    executable="$bin/witness_cases/witness_cases"
+    test -x "$executable"
+    sha256sum < "$executable" | tee "$out/$name/binary.sha256"
+    timeout 10s "$executable"
     status=0
     "${build[@]}" //wrong_alphabet:wrong_alphabet > "$out/$name/negative.log" 2>&1 || status=$?
     tail -36 "$out/$name/negative.log"
@@ -39,6 +43,7 @@ check_library() (
     grep -Fq 'Checking the theorem of //wrong_alphabet:wrong_alphabet failed' "$out/$name/negative.log"
     grep -Fq 'known.encode.ensures.' "$out/$name/negative.log"
     grep -Fq 'expected type' "$out/$name/negative.log"
+    grep -Fq '`47` (expected) and the other has `43` (found)' "$out/$name/negative.log"
     printf '%s accepted the 20 reviewed cases and refused the altered expectation.\n' "$name" | tee "$out/$name/status.txt"
 )
 # Run both even if the first adapter fails. Report failure if either failed.

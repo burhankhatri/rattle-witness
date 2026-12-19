@@ -30,5 +30,7 @@ class NativeGuardTests(unittest.TestCase):
 
     def test_expected_diagnostic_requires_the_right_target(self):
         output = "Checking the theorem of //exact_bad:exact_bad failed\ngoal returns"
+        self.assertFalse(driver.check_diagnostic("exact_bad", output))
+        output += " specs.exact_max x y result, result = 255, the goal does not follow"
         self.assertTrue(driver.check_diagnostic("exact_bad", output))
         self.assertFalse(driver.check_diagnostic("weak_caller", output))
