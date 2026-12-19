@@ -130,7 +130,7 @@ def _parser() -> argparse.ArgumentParser:
         type=Path,
         help="read --tests assertions from a separate, reviewed Rattle file",
     )
-    inspect.add_argument("--spec", type=Path, help="AnTT file defining unary Nat predicates")
+    inspect.add_argument("--spec", type=Path, help="AnTT file defining unary ℕ or ℤ predicates")
     inspect.add_argument(
         "--exact", action="store_true", help="also flag other permitted candidates"
     )

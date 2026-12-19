@@ -14,7 +14,7 @@ from .source_text import code_only
 
 NAME = r"[A-Za-z_][A-Za-z_0-9]*"
 TYPE = r"(?:[ui](?:8|16|32|64|128)|bool)"
-TOKEN = re.compile(rf"neg_ℤ|≤ℤ|-ℤ|{NAME}|[0-9]+|[≡≤<→×¬%()+*/]")
+TOKEN = re.compile(rf"neg_ℤ|≤ℤ|-ℤ|(?:specs\.)?{NAME}|[0-9]+|[≡≤<→×¬%()+*/]")
 MAX_TOKENS = 128
 Value = int | bool
 Environment = dict[str, Value]
@@ -50,6 +50,13 @@ def tokens(text: str) -> tuple[str, ...]:
     return words
 
 
+@dataclass(frozen=True)
+class Predicate:
+    parameter: str
+    domain: str
+    body: tuple[str, ...]
+
+
 class Expression:
     """Recursive descent. Evaluate both operands even for a false antecedent."""
 
@@ -57,7 +64,7 @@ class Expression:
         self,
         words: tuple[str, ...],
         env: Environment,
-        aliases: dict[str, tuple[str, tuple[str, ...]]],
+        aliases: dict[str, Predicate],
     ):
         self.words = words
         self.env = env
@@ -155,12 +162,13 @@ class Expression:
             return int(word)
         if word in self.env:
             return self.env[word]
-        if word in self.aliases:
-            param, body = self.aliases[word]
+        name = word.removeprefix("specs.")
+        if name in self.aliases:
+            predicate = self.aliases[name]
             arg = _integer(self.atom())
-            if arg < 0:
+            if predicate.domain == "ℕ" and arg < 0:
                 raise ValueError(f"{word} requires a natural number")
-            return Expression(body, {param: arg}, {}).check()
+            return Expression(predicate.body, {predicate.parameter: arg}, {}).check()
         raise ValueError(f"unknown variable or predicate {word!r}")
 
 
@@ -177,7 +185,7 @@ class Contract:
     result_type: str
     requires: tuple[Clause, ...]
     ensures: tuple[Clause, ...]
-    aliases: dict[str, tuple[str, tuple[str, ...]]]
+    aliases: dict[str, Predicate]
 
     def bind(self, args: tuple[Scalar, ...]) -> Environment:
         if len(self.parameters) != len(args):
@@ -195,13 +203,14 @@ class Contract:
         return failed
 
 
-def _aliases(spec: str, words: set[str]) -> dict[str, tuple[str, tuple[str, ...]]]:
-    """Only resolve explicitly supplied, single-line unary Nat abbreviations."""
+def _aliases(spec: str, words: set[str]) -> dict[str, Predicate]:
+    """Only resolve explicitly supplied, single-line unary integer predicates."""
     result = {}
+    used = {word.removeprefix("specs.") for word in words}
     lines = [x.split("--", 1)[0].strip() for x in spec.splitlines()]
     for i, line in enumerate(lines):
-        match = re.fullmatch(rf"abbrev pub ({NAME})\s*:\s*ℕ\s*→\s*Type 0", line)
-        if not match or match[1] not in words:
+        match = re.fullmatch(rf"abbrev pub ({NAME})\s*:\s*(ℕ|ℤ)\s*→\s*Type 0", line)
+        if not match or match[1] not in used:
             continue
         name = match[1]
         body = re.fullmatch(
@@ -213,7 +222,7 @@ def _aliases(spec: str, words: set[str]) -> dict[str, tuple[str, tuple[str, ...]
             or (i + 2 < len(lines) and lines[i + 2] and not lines[i + 2].startswith("abbrev "))
         ):
             raise ValueError(f"ambiguous or unsupported definition of {name}")
-        result[name] = (body[1], tokens(body[2]))
+        result[name] = Predicate(body[1], match[2], tokens(body[2]))
     return result
 
 

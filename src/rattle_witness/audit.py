@@ -129,7 +129,10 @@ def render_audit(report: dict[str, Any], output_format: str) -> str:
                 lines.append(f"  Line {failure['line']}  {failure['clause']}")
         if key == "extra_results":
             locations = ", ".join(str(c["line"]) for c in report["postconditions"])
-            lines.append(f"  Satisfies all postconditions on lines {locations}")
+            if len(report["postconditions"]) == 1:
+                lines.append(f"  Satisfies the postcondition on line {locations}")
+            else:
+                lines.append(f"  Satisfies all postconditions on lines {locations}")
         if len(items) < count:
             lines.append(f"  Showing {len(items)} of {count}. Use --examples to show more.")
     if not report["examples"]:

@@ -58,7 +58,7 @@ For `bar_width`, the additional clause is
 ensures { s % 30 ≡ 15 → result % 2 ≡ 0 }
 ```
 
-The original and strengthened builds emitted identical result streams. The rejected alternative produced counterexamples at exactly 3 and 15 in the Rattle diagnostics. Both changes are experimental controls in this repository. No upstream changes were made.
+The original and strengthened builds emitted identical result streams. A [second run with the source audit](https://github.com/burhankhatri/rattle-witness/actions/runs/50546129757) reproduced the three executable hashes and all three result summaries. The rejected alternative produced counterexamples at exactly 3 and 15 in the Rattle diagnostics. Both changes are experimental controls in this repository. No upstream changes were made.
 
 ## Evidence and scope
 

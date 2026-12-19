@@ -1,0 +1,11 @@
+{
+  "format": "rattle-witness/v1",
+  "function": "abs_diff_bounded",
+  "outputs": [25, 360000000],
+  "cases": [
+    {"args": [42, 17], "allowed": [25]},
+    {"args": [17, 42], "allowed": [25]},
+    {"args": [-180000000, 180000000], "allowed": [360000000]},
+    {"args": [180000000, -180000000], "allowed": [360000000]}
+  ]
+}
