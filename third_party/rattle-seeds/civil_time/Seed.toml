@@ -1,0 +1,8 @@
+[seed]
+name = "civil_time"
+version = "0.1.1"
+edition = "2024"
+description = "Formally verified branchless O(1) proleptic Gregorian civil date/time & RFC 3339 codec (chrono/time equivalent)"
+license = "Apache-2.0"
+repository = "https://github.com/apenugon/rattle-seeds"
+keywords = ["chrono", "time", "date", "rfc3339", "calendar"]

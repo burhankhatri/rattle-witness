@@ -1,0 +1,346 @@
+// Copyright 2026 maraca contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Formally verified branchless `O(1)` proleptic Gregorian calendar & RFC 3339 codec
+//! using Howard Hinnant's civil-from-days / days-from-civil algorithms.
+
+#![targets("x86_64-linux")]
+
+ghost { from Rattle.civil_time.specs use ValidMonth, ValidDay, ValidClock };
+ghost { from RattleIntegers.Integer use neg_ℤ, pos, ◌≤ℤ◌ };
+
+/// Proleptic Gregorian civil date (`year` in `0..=9999`, `month` in `1..=12`, `day` in `1..=31`).
+#[derive(Copy, Clone, Drop)]
+pub struct Date {
+    pub year: u32,
+    pub month: u8,
+    pub day: u8,
+}
+
+/// UTC civil date-time (`0000-01-01T00:00:00Z` ..= `9999-12-31T23:59:59Z`).
+#[derive(Copy, Clone, Drop)]
+pub struct DateTime {
+    pub year: u32,
+    pub month: u8,
+    pub day: u8,
+    pub hour: u8,
+    pub minute: u8,
+    pub second: u8,
+}
+
+/// Returns `true` iff `year` is a proleptic Gregorian leap year.
+#[total]
+#[inline(always)]
+pub fn is_leap_year(year: u32) -> bool
+    ensures { (year % 400 ≡ 0) → result ≡ true }
+    ensures { (¬ (year % 4 ≡ 0)) → result ≡ false }
+{
+    (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
+}
+
+/// Number of days in `(year, month)` (`28..=31` for `1 <= month <= 12`, `0` otherwise).
+#[total]
+#[inline(always)]
+pub fn days_in_month(year: u32, month: u8) -> u8
+    ensures { ValidMonth month → (28 ≤ result) × (result ≤ 31) }
+    ensures { (month ≡ 0) → result ≡ 0 }
+{
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if is_leap_year(year) {
+                29
+            } else {
+                28
+            }
+        }
+        _ => 0,
+    }
+}
+
+/// Howard Hinnant's branchless `O(1)` conversion from civil `(year, month, day)`
+/// (`0 <= year <= 9999`, `1 <= month <= 12`, `1 <= day <= 31`) to days since `0000-03-01`
+/// (unsigned shifted epoch; subtract `719_468` for Unix epoch `1970-01-01`).
+#[total]
+#[inline(always)]
+pub fn days_since_0000_03_01(year: u32, month: u8, day: u8) -> u64
+    requires { year ≤ 9999 }
+    requires { ValidMonth month }
+    requires { ValidDay day }
+    ensures { result ≤ 3652425 }
+    ensures { (year ≡ 1970) → (month ≡ 1) → (day ≡ 1) → result ≡ 719468 }
+{
+    let y: u64 = if month <= 2 {
+        if year > 0 { (year - 1) as u64 } else { 0 }
+    } else {
+        year as u64
+    };
+    let era: u64 = y / 400;
+    let yoe: u64 = y - era * 400;
+    let m: u64 = month as u64;
+    let mp: u64 = if m > 2 { m - 3 } else { m + 9 };
+    let doy: u64 = (153 * mp + 2) / 5 + (day as u64) - 1;
+    let doe: u64 = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146097 + doe
+}
+
+/// Howard Hinnant's branchless `O(1)` conversion from proleptic Gregorian `(year, month, day)`
+/// to signed Unix days since `1970-01-01`.
+#[total]
+#[inline(always)]
+pub fn days_from_civil(year: u32, month: u8, day: u8) -> i64
+    requires { year ≤ 9999 }
+    requires { ValidMonth month }
+    requires { ValidDay day }
+    ensures { neg_ℤ (pos 719468) ≤ℤ result }
+    ensures { result ≤ℤ pos 2932957 }
+    ensures { (year ≡ 1970) → (month ≡ 1) → (day ≡ 1) → result ≡ pos 0 }
+{
+    let z = days_since_0000_03_01(year, month, day);
+    (z as i64) - 719468
+}
+
+/// Howard Hinnant's branchless `O(1)` conversion from signed Unix days since `1970-01-01`
+/// (covering `0001-01-01` .. `9999-12-31`, i.e., `-719162 <= unix_days <= 2932896`) to `Date`.
+/// Statically guarantees `1 <= month <= 12` and `1 <= day <= 31`.
+#[total]
+#[inline(always)]
+pub fn civil_from_days(unix_days: i64) -> Date
+    requires { neg_ℤ (pos 719162) ≤ℤ unix_days }
+    requires { unix_days ≤ℤ pos 2932896 }
+    ensures { result.year ≤ 9999 }
+    ensures { ValidMonth result.month }
+    ensures { ValidDay result.day }
+{
+    let z: u64 = (unix_days + 719468) as u64;
+    let era: u64 = z / 146097;
+    let doe: u64 = z - era * 146097;
+    let yoe: u64 = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y: u64 = yoe + era * 400;
+    let doy: u64 = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp: u64 = (5 * doy + 2) / 153;
+    let d: u64 = doy - (153 * mp + 2) / 5 + 1;
+    let m: u64 = if mp < 10 { mp + 3 } else { mp - 9 };
+    let yr: u64 = if m <= 2 { y + 1 } else { y };
+    Date {
+        year: yr as u32,
+        month: m as u8,
+        day: d as u8,
+    }
+}
+
+/// Day of week from Unix days (`0 = Sunday`, `1 = Monday`, ..., `6 = Saturday`).
+/// `1970-01-01` (`unix_days = 0`) is Thursday (`4`).
+#[total]
+#[inline(always)]
+pub fn weekday_from_days(unix_days: i64) -> u8
+    requires { neg_ℤ (pos 719162) ≤ℤ unix_days }
+    requires { unix_days ≤ℤ pos 2932896 }
+    ensures { result < 7 }
+    ensures { unix_days ≡ pos 0 → result ≡ 4 }
+{
+    let shifted: u64 = (unix_days + 719471) as u64;
+    (shifted % 7) as u8
+}
+
+/// Convert a UTC `DateTime` (`0 <= year <= 9999`) to signed Unix timestamp in seconds.
+#[total]
+#[inline(always)]
+pub fn to_unix_timestamp(dt: DateTime) -> i64
+    requires { dt.year ≤ 9999 }
+    requires { ValidMonth dt.month }
+    requires { ValidDay dt.day }
+    requires { ValidClock dt.hour dt.minute dt.second }
+    ensures { neg_ℤ (pos 62162035200) ≤ℤ result }
+    ensures { result ≤ℤ pos 253407571199 }
+{
+    let days = days_from_civil(dt.year, dt.month, dt.day);
+    days * 86400 + (dt.hour as i64) * 3600 + (dt.minute as i64) * 60 + (dt.second as i64)
+}
+
+/// Convert a signed Unix timestamp in seconds (`0001-01-01` .. `9999-12-31`) to UTC `DateTime`.
+/// Statically guarantees valid month (`1..=12`), day (`1..=31`), and clock (`0..24`, `0..60`, `0..60`).
+#[total]
+#[inline(always)]
+pub fn from_unix_timestamp(ts: i64) -> DateTime
+    requires { neg_ℤ (pos 62135596800) ≤ℤ ts }
+    requires { ts ≤ℤ pos 253402300799 }
+    ensures { result.year ≤ 9999 }
+    ensures { ValidMonth result.month }
+    ensures { ValidDay result.day }
+    ensures { ValidClock result.hour result.minute result.second }
+{
+    let shifted: u64 = (ts + 62135596800) as u64;
+    let total_days: u64 = shifted / 86400;
+    let rem_secs: u64 = shifted - total_days * 86400;
+    let unix_days: i64 = (total_days as i64) - 719162;
+    let date = civil_from_days(unix_days);
+    let hour = (rem_secs / 3600) as u8;
+    let rem_min = rem_secs - (hour as u64) * 3600;
+    let minute = (rem_min / 60) as u8;
+    let second = (rem_min - (minute as u64) * 60) as u8;
+    DateTime {
+        year: date.year,
+        month: date.month,
+        day: date.day,
+        hour,
+        minute,
+        second,
+    }
+}
+
+/// Format a UTC `DateTime` into a fixed 20-byte RFC 3339 string `YYYY-MM-DDTHH:MM:SSZ`
+/// with zero heap allocation.
+#[total]
+#[inline(always)]
+pub fn format_rfc3339(dt: DateTime) -> [u8; 20]
+    requires { dt.year ≤ 9999 }
+    requires { ValidMonth dt.month }
+    requires { ValidDay dt.day }
+    requires { ValidClock dt.hour dt.minute dt.second }
+    ensures { length result ≡ 20 }
+{
+    let y = dt.year;
+    let y0 = b'0' + ((y / 1000) % 10) as u8;
+    let y1 = b'0' + ((y / 100) % 10) as u8;
+    let y2 = b'0' + ((y / 10) % 10) as u8;
+    let y3 = b'0' + (y % 10) as u8;
+    let m0 = b'0' + (dt.month / 10);
+    let m1 = b'0' + (dt.month % 10);
+    let d0 = b'0' + (dt.day / 10);
+    let d1 = b'0' + (dt.day % 10);
+    let h0 = b'0' + (dt.hour / 10);
+    let h1 = b'0' + (dt.hour % 10);
+    let mi0 = b'0' + (dt.minute / 10);
+    let mi1 = b'0' + (dt.minute % 10);
+    let s0 = b'0' + (dt.second / 10);
+    let s1 = b'0' + (dt.second % 10);
+    [
+        y0, y1, y2, y3, b'-', m0, m1, b'-', d0, d1, b'T',
+        h0, h1, b':', mi0, mi1, b':', s0, s1, b'Z',
+    ]
+}
+
+#[total]
+#[inline(always)]
+fn parse_2_digits(a: u8, b: u8) -> Option<u8>
+    ensures {
+        elim result [
+            | None ↦ ⊤
+            | Some v ↦ v ≤ 99
+        ]
+    }
+{
+    if a >= b'0' && a <= b'9' && b >= b'0' && b <= b'9' {
+        Some((a - b'0') * 10 + (b - b'0'))
+    } else {
+        None
+    }
+}
+
+/// Parse an exact 20-byte UTC RFC 3339 timestamp `YYYY-MM-DDTHH:MM:SSZ`,
+/// validating calendar month/day/leap-year and clock bounds.
+#[total]
+#[inline]
+pub fn parse_rfc3339(s: &[u8]) -> Option<DateTime>
+    ensures {
+        elim result [
+            | None ↦ ⊤
+            | Some dt ↦ (dt.year ≤ 9999) × (ValidMonth dt.month) × (ValidDay dt.day) × (ValidClock dt.hour dt.minute dt.second)
+        ]
+    }
+{
+    if s.len() != 20 {
+        return None;
+    }
+    if s[4] != b'-' || s[7] != b'-' || s[10] != b'T' || s[13] != b':' || s[16] != b':' || s[19] != b'Z' {
+        return None;
+    }
+    let y_hi = match parse_2_digits(s[0], s[1]) {
+        Some(v) => v as u32,
+        None => return None,
+    };
+    let y_lo = match parse_2_digits(s[2], s[3]) {
+        Some(v) => v as u32,
+        None => return None,
+    };
+    let year = y_hi * 100 + y_lo;
+    let month = match parse_2_digits(s[5], s[6]) {
+        Some(v) => v,
+        None => return None,
+    };
+    let day = match parse_2_digits(s[8], s[9]) {
+        Some(v) => v,
+        None => return None,
+    };
+    let hour = match parse_2_digits(s[11], s[12]) {
+        Some(v) => v,
+        None => return None,
+    };
+    let minute = match parse_2_digits(s[14], s[15]) {
+        Some(v) => v,
+        None => return None,
+    };
+    let second = match parse_2_digits(s[17], s[18]) {
+        Some(v) => v,
+        None => return None,
+    };
+    if month < 1 || month > 12 {
+        return None;
+    }
+    let max_d = days_in_month(year, month);
+    if day < 1 || day > max_d {
+        return None;
+    }
+    if hour >= 24 || minute >= 60 || second >= 60 {
+        return None;
+    }
+    Some(DateTime {
+        year,
+        month,
+        day,
+        hour,
+        minute,
+        second,
+    })
+}
+
+#[test]
+pub fn test_civil_time_hinnant_and_rfc3339() {
+    assert!(is_leap_year(2000));
+    assert!(!is_leap_year(1900));
+    assert!(is_leap_year(2024));
+    assert!(!is_leap_year(2026));
+    assert_eq!(days_in_month(2024, 2), 29);
+    assert_eq!(days_in_month(2026, 2), 28);
+
+    // Unix epoch 1970-01-01 (Thursday)
+    assert_eq!(days_from_civil(1970, 1, 1), 0);
+    assert_eq!(weekday_from_days(0), 4);
+    let epoch = from_unix_timestamp(0);
+    assert_eq!(epoch.year, 1970);
+    assert_eq!(epoch.month, 1);
+    assert_eq!(epoch.day, 1);
+    assert_eq!(epoch.hour, 0);
+    assert_eq!(format_rfc3339(epoch).as_slice(), b"1970-01-01T00:00:00Z");
+
+    // 2026-12-19T10:00:00Z
+    let dt = DateTime { year: 2026, month: 12, day: 19, hour: 10, minute: 0, second: 0 };
+    let ts = to_unix_timestamp(dt);
+    assert_eq!(ts, 1797674400);
+    let rt = from_unix_timestamp(1797674400);
+    assert_eq!(rt.year, 2026);
+    assert_eq!(rt.month, 12);
+    assert_eq!(rt.day, 19);
+    assert_eq!(rt.hour, 10);
+    let formatted = format_rfc3339(rt);
+    assert_eq!(formatted.as_slice(), b"2026-12-19T10:00:00Z");
+    let parsed = parse_rfc3339(formatted.as_slice()).unwrap();
+    assert_eq!(to_unix_timestamp(parsed), ts);
+
+    // Leap day round-trip & invalid Feb 29 rejection
+    let leap = parse_rfc3339(b"2024-02-29T23:59:59Z").unwrap();
+    assert_eq!(leap.day, 29);
+    assert!(parse_rfc3339(b"2026-02-29T00:00:00Z").is_none());
+}

@@ -1,0 +1,16 @@
+-- Copyright 2026 maraca contributors
+-- SPDX-License-Identifier: Apache-2.0
+
+from Prim.Native.Nat use ℕ, ◌≤◌, ◌<◌
+
+-- Valid Gregorian calendar month (1..=12).
+abbrev pub ValidMonth : ℕ → Type 0
+ValidMonth m = (1 ≤ m) × (m ≤ 12)
+
+-- Valid Gregorian calendar day of month (1..=31).
+abbrev pub ValidDay : ℕ → Type 0
+ValidDay d = (1 ≤ d) × (d ≤ 31)
+
+-- Valid clock time components (0..24, 0..60, 0..60).
+abbrev pub ValidClock : ℕ → ℕ → ℕ → Type 0
+ValidClock h mi s = (h < 24) × (mi < 60) × (s < 60)

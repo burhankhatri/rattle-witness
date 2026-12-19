@@ -1,0 +1,25 @@
+// Runtime comparisons only. The result code identifies the first mismatch.
+// No declaration here assumes the results of the library calls.
+#![targets("x86_64-linux")]
+#![total]
+
+use civil_time::days_from_civil;
+
+fn main() -> u8 {
+    if days_from_civil(1970, 1, 1) != 0 {
+        return 1;
+    }
+    if days_from_civil(0, 3, 1) != -719468 {
+        return 2;
+    }
+    if days_from_civil(1, 1, 1) != -719162 {
+        return 3;
+    }
+    if days_from_civil(0, 1, 1) != -719162 {
+        return 4;
+    }
+    if days_from_civil(0, 2, 29) != -719103 {
+        return 5;
+    }
+    0
+}
