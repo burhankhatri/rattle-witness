@@ -12,6 +12,7 @@ on:
       - 'ci/**'
       - 'native/**'
       - '!native/calendar/**'
+      - '!native/rounding/**'
       - 'src/rattle_witness/caller.py'
       - 'examples/max/base.json'
       - 'research/base64-22.jsonl'

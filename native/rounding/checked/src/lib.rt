@@ -1,0 +1,13 @@
+#![targets("x86_64-linux")]
+#![total]
+
+// Keep the range obligation inside Rattle for a caller with an unrestricted u32.
+pub fn label(s: u32) -> u32 {
+    if s > 9000 { return 9999; }
+    flask::label_tenths(s)
+}
+
+pub fn width(s: u32) -> u32 {
+    if s > 9000 { return 9999; }
+    flask::bar_width(s)
+}
