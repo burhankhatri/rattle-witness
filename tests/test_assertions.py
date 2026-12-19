@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -171,6 +172,34 @@ class RealCivilAuditTests(unittest.TestCase):
 
 
 class AuditCLISelectionTests(unittest.TestCase):
+    def test_separate_baseline_detects_a_joint_test_and_contract_change(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            old = folder / "reviewed.rt"
+            head = folder / "candidate.rt"
+            old.write_text("#[test]\nfn review() {\n    assert!(flag(1));\n}\n")
+            head.write_text(
+                "pub fn flag(x: u8) -> bool\n    ensures { result ≡ false }\n"
+                "{ false }\n#[test]\nfn review() {\n    assert!(!flag(1));\n}\n"
+            )
+            command = ("audit", head, "--tests", "flag", "--exact", "--format", "json")
+            self.assertEqual(cli(*command).returncode, 0)
+            result = cli(*command, "--test-source", old)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            report = json.loads(result.stdout)
+            self.assertEqual(report["test_lines"], [3])
+            self.assertEqual(
+                report["sha256"]["tests"], hashlib.sha256(old.read_bytes()).hexdigest()
+            )
+            self.assertEqual(
+                report["sha256"]["source"], hashlib.sha256(head.read_bytes()).hexdigest()
+            )
+            self.assertEqual(report["counts"]["excluded_results"], 1)
+            self.assertEqual(report["counts"]["extra_results"], 1)
+            result = cli("audit", head, old, "--test-source", old)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("requires --tests", result.stderr)
+
     def test_cli_selection_errors_and_audit_never_executes_test_body(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             source = Path(td) / "sample.rt"

@@ -125,6 +125,11 @@ def _parser() -> argparse.ArgumentParser:
         metavar="FUNCTION",
         help="derive examples from direct literal assertions in the source",
     )
+    inspect.add_argument(
+        "--test-source",
+        type=Path,
+        help="read --tests assertions from a separate, reviewed Rattle file",
+    )
     inspect.add_argument("--spec", type=Path, help="AnTT file defining unary Nat predicates")
     inspect.add_argument(
         "--exact", action="store_true", help="also flag other permitted candidates"
@@ -181,9 +186,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "audit":
             source = _read(args.source, records.MAX_FILE_BYTES)
             test_lines: dict[tuple[records.Scalar, ...], int] = {}
+            test_source = source
             if args.tests is not None:
-                requirements, test_lines = from_tests(source, args.tests)
+                if args.test_source is not None:
+                    test_source = _read(args.test_source, records.MAX_FILE_BYTES)
+                requirements, test_lines = from_tests(test_source, args.tests)
             else:
+                if args.test_source is not None:
+                    raise ValueError("--test-source requires --tests FUNCTION")
                 requirements = _read(args.requirements, records.MAX_FILE_BYTES)
             audited = audit(
                 source,
@@ -192,6 +202,7 @@ def main(argv: list[str] | None = None) -> int:
                 exact=args.exact,
             )
             if test_lines:
+                audited["sha256"]["tests"] = hashlib.sha256(test_source).hexdigest()
                 audited["test_lines"] = sorted(test_lines.values())
                 for item in audited["examples"].values():
                     item["test_line"] = test_lines[tuple(item["args"])]

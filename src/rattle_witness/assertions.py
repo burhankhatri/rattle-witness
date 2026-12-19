@@ -23,6 +23,8 @@ def from_tests(source: bytes, function: str) -> tuple[bytes, dict[tuple[Scalar, 
     The accepted format has a top-level test header and a closing brace in
     column one. No macros are expanded and the test bodies are never executed.
     """
+    if b"/*" in source or b"*/" in source:
+        raise ValueError("block comments are unsupported")
     if not re.fullmatch(NAME, function):
         raise ValueError("expected a simple function name")
     call = rf"{function}\s*\(([^()]*)\)"
