@@ -59,6 +59,9 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/evidence"
           native/base64/check.sh "$RATTLE" | tee "$RUNNER_TEMP/evidence/base64.txt"
+      - name: Check identical literal requirements against two Base64 libraries
+        if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
+        run: native/clients/check.sh "$RATTLE" "$RUNNER_TEMP/evidence/clients"
       - name: Retain evidence and diagnostics without binaries
         if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
