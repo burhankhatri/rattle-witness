@@ -1,21 +1,64 @@
 # Rattle Witness
 
-Can a code change weaken a guarantee while every observed result stays the same?
+[![Tests](https://github.com/burhankhatri/rattle-witness/actions/workflows/test.yml/badge.svg)](https://github.com/burhankhatri/rattle-witness/actions/workflows/test.yml)
+[![Native Rattle](https://github.com/burhankhatri/rattle-witness/actions/workflows/native.yml/badge.svg)](https://github.com/burhankhatri/rattle-witness/actions/workflows/native.yml)
 
-A function returning the larger of two bytes should give 2 for `max(1, 2)`. If its contract now only requires an upper bound, a future implementation returning 255 also satisfies it. The code can stay exactly the same while its promise changes.
+**Which result did this change make legal?** Rattle Witness compares two finite descriptions of a function's contract and prints a concrete example.
 
-## Reproduce the experiments
+Suppose `max(1, 2)` still returns 2. Someone edits the contract to require only an upper bound. Both versions pass the same tests, but a replacement that always returns 255 now satisfies the weaker rule.
 
-From this checkout with Python 3.11 or later, run
+```console
+$ rattle-witness demo
+max  |  2 inputs, 2 candidate outputs
+Shared calls 2  ·  paired observations 2  ·  changed results 0
+Missing observations  base 0, head 0
 
-```sh
-cd research
-python3 -B -m unittest discover -v
-python3 -B reproduce.py
+newly allowed          1   max(1, 2) may now return 255
+
+Finite records only. No Rattle proof or program execution.
 ```
 
-The [finite model](research/README.md) checks all 65,536 byte pairs. The weakened rule adds 5,559,680 possible input/output combinations. A separate Base64 experiment compares 2,016 synthetic alphabet swaps with two fixture sets.
+## Try it locally
 
-These counts describe explicitly constructed Python models. The [native experiment](research/NATIVE-PROTOCOL.md) has a separate evidence standard. A failed proof alone cannot establish a lost guarantee.
+Python 3.11+ with no runtime dependencies. From the checkout, run
 
-This is an independent research project. [Rattle](https://github.com/anthropics/rattle) is an unmaintained research preview. The native workflow runs on trusted main-branch changes and uses a checksum-pinned [community bootstrap compiler](https://github.com/iluebbe/coilback/releases/tag/toolchain-3237c14) with pinned Rattle source. A matching hash identifies the binary and does not verify its provenance.
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install .
+rattle-witness demo
+rattle-witness compare examples/max/base.json examples/max/upper-bound.json --fail-on never
+```
+
+For a checkout without installation, use `PYTHONPATH=src python3 -m rattle_witness demo`.
+
+## Review a change
+
+| Try these two files | What to look for |
+| --- | --- |
+| [Exact maximum](examples/max/base.json) and [upper bound](examples/max/upper-bound.json) | Three newly permitted pairs. All observed results stay the same. |
+| [Exact maximum](examples/max/base.json) and [restricted calls](examples/max/restricted.json) | A previous caller loses access. |
+| [Base64](examples/base64/base.json) and [body swap](examples/base64/body-swap.json) | Two changed observations violate an unchanged rule. |
+| [Base64](examples/base64/base.json) and [joint swap](examples/base64/joint-swap.json) | The implementation and rule move together. Both agree internally yet two new answers become legal. |
+
+```sh
+rattle-witness compare examples/base64/base.json examples/base64/joint-swap.json \
+  --format markdown --report run.json --fail-on never
+rattle-witness replay run.json examples/base64/base.json examples/base64/joint-swap.json \
+  --fail-on never
+```
+
+A comparison exits 1 by default for lost calls, newly permitted results or violations. Invalid evidence exits 2. Reports are created exclusively. A replay recomputes the findings and checks both input hashes. See the [record format and policy guide](docs/format.md) or [export records from Python](examples/export_max.py).
+
+## Evidence and scope
+
+The CLI operates on explicit finite JSON records. It does not infer semantics from source, execute a supplied program or certify a Rattle proof. The report is only as reliable as the recorded permissions, observations and domain. The [native study](research/NATIVE-PROTOCOL.md) tests the stronger claim separately.
+
+The [research suite](research/README.md) exhausts 65,536 pairs of byte inputs for maximum. Weakening equality to an upper bound adds 5,559,680 possible input/output combinations. A separate experiment checks all 2,016 single alphabet swaps in a synthetic Base64 codec. Two full-alphabet fixtures catch the 1,430 swaps missed by the initial 20 cases. These are planted changes, not findings about upstream code.
+
+```sh
+python -B -m unittest discover -s tests
+(cd research && python -B -m unittest discover && python -B reproduce.py)
+```
+
+This is an independent project. [Rattle](https://github.com/anthropics/rattle) is an unmaintained research preview. The native workflow runs only on trusted main-branch changes. It uses a checksum-pinned [community bootstrap compiler](https://github.com/iluebbe/coilback/releases/tag/toolchain-3237c14) with pinned Rattle source. A matching hash identifies the binary and does not verify its provenance.

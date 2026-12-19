@@ -1,0 +1,11 @@
+{
+  "format": "rattle-witness/v1",
+  "function": "encode_byte",
+  "outputs": ["BA==", "CA==", "+w==", "/w=="],
+  "cases": [
+    {"args": [4], "allowed": ["BA=="], "observed": "BA=="},
+    {"args": [8], "allowed": ["CA=="], "observed": "CA=="},
+    {"args": [251], "allowed": ["+w=="], "observed": "+w=="},
+    {"args": [255], "allowed": ["/w=="], "observed": "/w=="}
+  ]
+}

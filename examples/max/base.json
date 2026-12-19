@@ -1,0 +1,10 @@
+{
+  "format": "rattle-witness/v1",
+  "function": "max",
+  "outputs": [0, 1, 2, 3, 255],
+  "cases": [
+    {"args": [1, 2], "allowed": [2], "observed": 2},
+    {"args": [3, 0], "allowed": [3], "observed": 3},
+    {"args": [255, 1], "allowed": [255], "observed": 255}
+  ]
+}

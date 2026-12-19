@@ -1,0 +1,174 @@
+"""Command line interface for deterministic finite comparisons."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import html
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from . import __version__, records
+from .finite import compare
+from .snapshot import snapshot
+
+Report = dict[str, Any]
+MAX_REPORT_BYTES = 32 * records.MAX_FILE_BYTES
+COMPATIBILITY = ("lost_calls", "newly_allowed", "base_violations", "head_violations")
+CATEGORIES = (*COMPATIBILITY, "newly_forbidden", "gained_calls", "changed_results")
+SCOPE = "Finite records only. No Rattle proof or program execution."
+
+
+def _read(path: Path, limit: int) -> bytes:
+    if not path.is_file():
+        raise ValueError(f"expected a regular file at {path!s}")
+    with path.open("rb") as stream:
+        data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"{path} exceeds {limit} bytes")
+    return data
+
+
+def _demo() -> tuple[bytes, bytes]:
+    def example(exact: bool) -> bytes:
+        return snapshot(
+            "max",
+            inputs=[(1, 2), (255, 1)],
+            outputs=[2, 255],
+            permits=lambda pair, y: y == max(pair) if exact else int(y) >= int(max(pair)),
+            observe=max,
+        )
+
+    return example(True), example(False)
+
+
+def _report(base: bytes, head: bytes) -> Report:
+    report = compare(records.loads(base), records.loads(head))
+    report["scope"] = SCOPE
+    report["sha256"] = {
+        "base": hashlib.sha256(base).hexdigest(),
+        "head": hashlib.sha256(head).hexdigest(),
+    }
+    return report
+
+
+def _json(report: Report) -> str:
+    return json.dumps(report, sort_keys=True, ensure_ascii=True, indent=2, allow_nan=False) + "\n"
+
+
+def _literal(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=True)
+
+
+def _example(function: str, category: str, item: Report) -> str:
+    call = f"{function}({', '.join(map(_literal, item['args']))})"
+    if category == "newly_allowed":
+        return f"{call} may now return {_literal(item['output'])}"
+    if category == "newly_forbidden":
+        return f"{call} can no longer return {_literal(item['output'])}"
+    if category == "lost_calls":
+        return f"{call} is no longer an eligible call"
+    if category == "gained_calls":
+        return f"{call} is now an eligible call"
+    if category == "changed_results":
+        return f"{call} returned {_literal(item['base'])} before and {_literal(item['head'])} after"
+    return f"{call} returned {_literal(item['observed'])} outside {_literal(item['allowed'])}"
+
+
+def render(report: Report, output_format: str) -> str:
+    """Render the exact same evidence in each view. Escape record-controlled text."""
+    if output_format == "json":
+        return _json(report)
+    fn = _literal(report["function"])[1:-1]
+    counts, observations = report["counts"], report["observations"]
+    lines = [
+        f"{fn}  |  {report['case_count']} inputs, {report['output_count']} candidate outputs",
+        (
+            f"Shared calls {counts['shared_calls']}  ·  paired observations {observations['comparable']}"
+            f"  ·  changed results {counts['changed_results']}"
+        ),
+        f"Missing observations  base {observations['base']['missing']}, head {observations['head']['missing']}",
+        "",
+    ]
+    for key in CATEGORIES:
+        if counts[key]:
+            detail = _example(fn, key, report["examples"][key])
+            lines.append(f"{key.replace('_', ' '):<18} {counts[key]:>5}   {detail}")
+    if not any(counts[k] for k in CATEGORIES):
+        lines.append("No differences in the supplied relations or paired observations.")
+    lines.extend(["", SCOPE])
+    body = "\n".join(lines)
+    if output_format == "markdown":
+        return "### Rattle Witness\n\n<pre>" + html.escape(body) + "</pre>\n"
+    return body + "\n"
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="rattle-witness", description=__doc__, allow_abbrev=False)
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name, help_text in (
+        ("demo", "show a weaker maximum contract with unchanged results"),
+        ("compare", "compare two v1 JSON records"),
+        ("replay", "recompute a saved report and require a byte-for-byte match"),
+    ):
+        cmd = sub.add_parser(name, help=help_text, allow_abbrev=False)
+        if name == "replay":
+            cmd.add_argument("saved", type=Path, help="report previously written by --report")
+        if name != "demo":
+            cmd.add_argument("base", type=Path)
+            cmd.add_argument("head", type=Path)
+        if name == "compare":
+            cmd.add_argument(
+                "--report", type=Path, help="create a new JSON report (never overwrite)"
+            )
+        cmd.add_argument("--format", choices=("text", "json", "markdown"), default="text")
+        if name != "demo":
+            cmd.add_argument(
+                "--require-observed",
+                action="store_true",
+                help="exit 2 if either side omits an eligible observation",
+            )
+            cmd.add_argument(
+                "--fail-on",
+                choices=("regression", "change", "never"),
+                default="regression",
+                help="findings that trigger exit 1",
+            )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    try:
+        if args.command == "demo":
+            base, head = _demo()
+        else:
+            base = _read(args.base, records.MAX_FILE_BYTES)
+            head = _read(args.head, records.MAX_FILE_BYTES)
+        report = _report(base, head)
+        encoded = _json(report).encode("ascii")
+        if len(encoded) > MAX_REPORT_BYTES:
+            raise ValueError("report exceeds the replay size limit")
+        if args.command == "replay":
+            if _read(args.saved, MAX_REPORT_BYTES) != encoded:
+                raise ValueError("replay mismatch: saved report or inputs changed")
+            print("Replay matched the saved report.", file=sys.stderr)
+        elif args.command == "compare" and args.report is not None:
+            with args.report.open("xb") as stream:
+                stream.write(encoded)
+        sys.stdout.write(render(report, args.format))
+        if args.command == "demo":
+            return 0
+        if args.require_observed and any(
+            report["observations"][side]["missing"] for side in ("base", "head")
+        ):
+            print("An eligible observation is missing.", file=sys.stderr)
+            return 2
+        categories = CATEGORIES if args.fail_on == "change" else COMPATIBILITY
+        return int(args.fail_on != "never" and any(report["counts"][k] for k in categories))
+    except (OSError, ValueError) as exc:
+        print(f"rattle-witness: {ascii(str(exc))[1:-1]}", file=sys.stderr)
+        return 2
