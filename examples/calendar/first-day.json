@@ -1,0 +1,8 @@
+{
+  "format": "rattle-witness/v1",
+  "function": "days_from_civil",
+  "outputs": [-719528, -719162],
+  "cases": [
+    {"args": [0, 1, 1], "allowed": [-719528]}
+  ]
+}

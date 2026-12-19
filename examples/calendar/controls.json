@@ -1,0 +1,15 @@
+{
+  "format": "rattle-witness/v1",
+  "function": "days_from_civil",
+  "outputs": [-719468, -719163, -719162, -25508, 0, 11016, 19782, 2932896],
+  "cases": [
+    {"args": [0, 3, 1], "allowed": [-719468]},
+    {"args": [0, 12, 31], "allowed": [-719163]},
+    {"args": [1, 1, 1], "allowed": [-719162]},
+    {"args": [1900, 3, 1], "allowed": [-25508]},
+    {"args": [1970, 1, 1], "allowed": [0]},
+    {"args": [2000, 2, 29], "allowed": [11016]},
+    {"args": [2024, 2, 29], "allowed": [19782]},
+    {"args": [9999, 12, 31], "allowed": [2932896]}
+  ]
+}

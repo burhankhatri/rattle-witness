@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__, records
+from .assertions import from_tests
+from .audit import audit, render_audit
 from .caller import generate
 from .finite import compare
 from .snapshot import snapshot
@@ -110,6 +112,24 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="rattle-witness", description=__doc__, allow_abbrev=False)
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
+    inspect = sub.add_parser(
+        "audit", help="check literal requirements against scalar .rt clauses", allow_abbrev=False
+    )
+    inspect.add_argument("source", type=Path, help="Rattle file containing the declaration")
+    mode = inspect.add_mutually_exclusive_group(required=True)
+    mode.add_argument(
+        "requirements", nargs="?", type=Path, help="reviewed v1 record of required answers"
+    )
+    mode.add_argument(
+        "--tests",
+        metavar="FUNCTION",
+        help="derive examples from direct literal assertions in the source",
+    )
+    inspect.add_argument("--spec", type=Path, help="AnTT file defining unary Nat predicates")
+    inspect.add_argument(
+        "--exact", action="store_true", help="also flag other permitted candidates"
+    )
+    inspect.add_argument("--format", choices=("text", "json", "markdown"), default="text")
     caller = sub.add_parser(
         "caller", help="generate or check a literal Rattle client", allow_abbrev=False
     )
@@ -158,6 +178,25 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
+        if args.command == "audit":
+            source = _read(args.source, records.MAX_FILE_BYTES)
+            test_lines: dict[tuple[records.Scalar, ...], int] = {}
+            if args.tests is not None:
+                requirements, test_lines = from_tests(source, args.tests)
+            else:
+                requirements = _read(args.requirements, records.MAX_FILE_BYTES)
+            audited = audit(
+                source,
+                requirements,
+                _read(args.spec, records.MAX_FILE_BYTES) if args.spec else b"",
+                exact=args.exact,
+            )
+            if test_lines:
+                audited["test_lines"] = sorted(test_lines.values())
+                for item in audited["examples"].values():
+                    item["test_line"] = test_lines[tuple(item["args"])]
+            sys.stdout.write(render_audit(audited, args.format))
+            return int(any(audited["counts"].values()))
         if args.command == "caller":
             record = records.loads(_read(args.base, records.MAX_FILE_BYTES))
             generate(

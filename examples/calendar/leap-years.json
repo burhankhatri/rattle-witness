@@ -1,0 +1,11 @@
+{
+  "format": "rattle-witness/v1",
+  "function": "is_leap_year",
+  "outputs": ["false", "true"],
+  "cases": [
+    {"args": [1900], "allowed": ["false"]},
+    {"args": [2000], "allowed": ["true"]},
+    {"args": [2024], "allowed": ["true"]},
+    {"args": [2026], "allowed": ["false"]}
+  ]
+}

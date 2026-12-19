@@ -41,3 +41,19 @@ jobs:
             "$RUNNER_TEMP/head.json" --fail-on never --format markdown >> "$GITHUB_STEP_SUMMARY"
       - name: Verify generated client sources without a compiler
         run: native/max/check.sh --static-only
+      - name: Reproduce the source contradiction and test the proposed fix
+        shell: bash
+        run: |
+          seed=third_party/rattle-seeds/civil_time
+          result=0
+          rattle-witness audit "$seed/src/lib.rt" examples/calendar/first-day.json \
+            --spec "$seed/specs/Lib.antt" --exact --format markdown >> "$GITHUB_STEP_SUMMARY" || result=$?
+          test "$result" = 1
+          result=0
+          rattle-witness audit "$seed/src/lib.rt" --tests is_leap_year --exact \
+            --format markdown >> "$GITHUB_STEP_SUMMARY" || result=$?
+          test "$result" = 1
+          cp -R "$seed" "$RUNNER_TEMP/civil_time"
+          (cd "$RUNNER_TEMP" && git apply "$GITHUB_WORKSPACE/examples/calendar/year-zero.patch")
+          rattle-witness audit "$RUNNER_TEMP/civil_time/src/lib.rt" \
+            examples/calendar/january-february.json --spec "$seed/specs/Lib.antt" --exact

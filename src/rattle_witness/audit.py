@@ -1,0 +1,114 @@
+"""Check a reviewer's literal examples against a scalar source contract."""
+
+from __future__ import annotations
+
+import hashlib
+import html
+import json
+from typing import Any
+
+from . import records
+from .clauses import Clause, extract, literal
+
+SCOPE = "Finite scalar clauses only. No program execution or proof checking."
+MAX_PAIRS = 250_000
+LABELS = {
+    "blocked_calls": "precondition excludes a required call",
+    "excluded_results": "postcondition excludes a required result",
+    "extra_results": "postcondition permits an unwanted result",
+}
+
+
+def audit(
+    source: bytes, requirements: bytes, spec: bytes = b"", *, exact: bool = False
+) -> dict[str, Any]:
+    """Require every listed answer, optionally ruling out all other candidates."""
+    record = records.loads(requirements)
+    if any(c.allowed is None or c.observed is not None for c in record.cases):
+        raise ValueError("audit expects callable examples without observations")
+    contract = extract(source.decode("utf-8"), record.function, spec.decode("utf-8"))
+    outputs = {v: literal(v, contract.result_type) for v in record.outputs}
+    pairs = (
+        len(outputs) * len(record.cases)
+        if exact
+        else sum(len(c.allowed or ()) for c in record.cases)
+    )
+    if pairs > MAX_PAIRS:
+        raise ValueError(f"audit exceeds {MAX_PAIRS} candidate pairs")
+    counts = dict.fromkeys(LABELS, 0)
+    examples: dict[str, Any] = {}
+
+    def record_finding(
+        category: str,
+        case: records.Case,
+        failures: list[Clause],
+        output: records.Scalar | None = None,
+    ) -> None:
+        counts[category] += 1
+        if category not in examples:
+            examples[category] = {
+                "args": list(case.args),
+                "output": output,
+                "expected": sorted(case.allowed or ()),
+                "failed": [{"line": c.line, "clause": c.text} for c in failures],
+            }
+
+    checked = 0
+    for case in sorted(record.cases, key=lambda c: c.args):
+        assert case.allowed is not None
+        env = contract.bind(case.args)
+        blocked = contract.failures(contract.requires, env)
+        if blocked:
+            record_finding("blocked_calls", case, blocked)
+            continue
+        for v in sorted(outputs if exact else case.allowed):
+            failed = contract.failures(contract.ensures, {**env, "result": outputs[v]})
+            checked += 1
+            if v in case.allowed and failed:
+                record_finding("excluded_results", case, failed, v)
+            elif v not in case.allowed and not failed:
+                record_finding("extra_results", case, [], v)
+    return {
+        "format": "rattle-witness/audit/v1",
+        "function": record.function,
+        "cases": len(record.cases),
+        "pairs_checked": checked,
+        "exact": exact,
+        "counts": counts,
+        "examples": examples,
+        "sha256": {
+            name: hashlib.sha256(data).hexdigest()
+            for name, data in (("source", source), ("requirements", requirements), ("spec", spec))
+        },
+        "scope": SCOPE,
+    }
+
+
+def render_audit(report: dict[str, Any], output_format: str) -> str:
+    if output_format == "json":
+        return json.dumps(report, ensure_ascii=True, sort_keys=True, indent=2) + "\n"
+    fn = report["function"]
+    mode = "exact within candidates" if report["exact"] else "required results only"
+    lines = [
+        f"{fn}  |  {report['cases']} calls  ·  {report['pairs_checked']} results checked  ·  {mode}"
+    ]
+    if "test_lines" in report:
+        lines.append("Literal test lines  " + ", ".join(map(str, report["test_lines"])))
+    for key, item in report["examples"].items():
+        args = ", ".join(map(str, item["args"]))
+        value = "" if item["output"] is None else f" → {item['output']}"
+        lines.append(f"{report['counts'][key]} × {LABELS[key]}")
+        lines.append(f"  {fn}({args}){value}")
+        if "test_line" in item:
+            lines.append(f"  Required by test on line {item['test_line']}")
+        if key == "extra_results":
+            lines.append(f"  Expected one of {json.dumps(item['expected'])}")
+        for failure in item["failed"]:
+            lines.append(f"  Line {failure['line']}  {failure['clause']}")
+    if not report["examples"]:
+        lines.append("All supplied requirements matched.")
+    lines.extend(["", SCOPE])
+    body = "\n".join(lines)
+    if output_format == "markdown":
+        return "### Rattle Witness\n\n<pre>" + html.escape(body) + "</pre>\n"
+    return body + "\n"
