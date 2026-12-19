@@ -3,7 +3,7 @@
 **The question**
 Can an independent example catch the loss of a guarantee while every observed result stays the same?
 
-This directory contains two completed offline experiments and a protocol for a future native test. It contains no Rattle compiler, compiled artifact, native proof or recorded maintainer feedback. The Python functions model deliberately constructed changes. They do not read Rattle source.
+This directory contains two offline experiments and the [initial native protocol](NATIVE-PROTOCOL.md). The Python models use deliberately constructed changes. The [native evidence](../evidence/README.md) comes from separate Linux runs.
 
 ## Reproduce
 
@@ -14,7 +14,7 @@ python3.12 -B -m unittest discover -v
 python3.12 -B reproduce.py
 ```
 
-The tests include independent enumeration of 258,048 pairs of small models, cross-checks of the analytic counts, malformed data checks, and a test that a changed result fails comparison without rewriting the reference. A successful reproduction prints two PASS lines and a scope reminder. A mismatch returns 1 and prints a unified diff. An exception is an incomplete run. No network calls, installed packages or random seeds are needed.
+The tests also check the archived native observations and negative controls. The finite tests include independent enumeration of 258,048 pairs of small models, cross-checks of the analytic counts, malformed data checks, and a test that a changed result fails comparison without rewriting the reference. A successful reproduction prints two PASS lines and a scope reminder. A mismatch returns 1 and prints a unified diff. An exception is an incomplete run. No network calls, installed packages or random seeds are needed.
 
 To inspect the full reports, open `expected/contracts.json` and `expected/swaps.json`. To obtain fresh observations on stdout without comparing against snapshots, run
 
@@ -30,7 +30,7 @@ The public entry points are `contract_lab.run()` and `swap_lab.run(path)`. Stabl
 1. Open `expected/contracts.json` and compare `max_weakened` with `max_alternate_body`. The first keeps the same implementation. The second always returns 255 under the same weakened promise. Both permit the pair ((1, 2), 255).
 2. Inspect `b64_body_only` versus `b64_joint_change`. A body-only B/C swap violates the original contract on eight one-byte inputs. If the specification and implementation change together, those eight body violations disappear. The separate baseline still identifies a change in the permitted outputs.
 3. Inspect `expected/swaps.json`. The original 20 fixtures miss 1,430 of 2,016 two-symbol swaps. Adding a single full-alphabet vector in each direction catches every swap in this fault family. This says nothing about unrelated defects.
-4. Read [the native protocol](NATIVE-PROTOCOL.md) before building a generator or developing CI integration.
+4. Inspect the [native evidence](../evidence/README.md) and run `python3.12 -B verify_native.py --check-sources` to check the archived results against the source files.
 
 ## Experiment design
 
@@ -45,7 +45,7 @@ On each shared input the experiment counts set differences in both directions. I
 
 ### Alphabet swaps
 
-The first 20 JSONL records reproduce the supplied section 10 data exactly, including LF endings. Their SHA-256 is `0636a6a320512ccc1277b01733539cf35a662572a026555098efccf3452b6bad`. The final two records pack the six-bit indices 0 through 63 into 48 bytes and check forward and inverse directions against the ordered [RFC 4648 alphabet](https://www.rfc-editor.org/rfc/rfc4648.html#section-4). The complete file's SHA-256 is `ee030b7fd915cf18548387a58ac1a4c2ccd89176cb8b17dc344493d644196498`.
+The first 20 JSONL records are the original smoke cases, including LF endings. Their SHA-256 is `0636a6a320512ccc1277b01733539cf35a662572a026555098efccf3452b6bad`. The final two records pack the six-bit indices 0 through 63 into 48 bytes and check forward and inverse directions against the ordered [RFC 4648 alphabet](https://www.rfc-editor.org/rfc/rfc4648.html#section-4). The complete file's SHA-256 is `ee030b7fd915cf18548387a58ac1a4c2ccd89176cb8b17dc344493d644196498`.
 
 Each trial applies one transposition to the same alphabet for encoding and decoding. Padding is fixed. Transpositions are self-inverse. Strict decoding requires recoding to reproduce the input exactly. The simulator computes a status and two byte streams for each fixture. It never starts the workshop programs. Each trial is detected on the first violated fixture. There are no sampled pairs. The two additional cases were designed after inspecting the weakness, so their result measures deterministic coverage of one known fault family.
 
