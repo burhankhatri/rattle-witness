@@ -1,0 +1,1 @@
+{"format":"rattle-witness/v1","function":"bar_width","outputs":[0,1,2,299,300],"cases":[{"args":[0],"allowed":[0]},{"args":[14],"allowed":[0]},{"args":[15],"allowed":[0]},{"args":[16],"allowed":[1]},{"args":[30],"allowed":[1]},{"args":[45],"allowed":[2]},{"args":[8985],"allowed":[300]},{"args":[9000],"allowed":[300]}]}

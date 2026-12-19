@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'native/rounding/**'
+      - 'examples/rounding/*.py'
+      - 'examples/rounding/*.json'
       - '.github/workflows/rounding.yml'
 permissions:
   contents: read

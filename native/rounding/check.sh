@@ -14,6 +14,22 @@ sha256sum < "$module/build/rattle" > "$out/compiler.sha256"
 sha256sum < "$here/kernel.py" > "$out/generator.sha256"
 cd "$dir"
 python3 -B "$here/kernel.py" upstream > "$out/sources.json"
+# The same pinned bytes feed the source-level checks and all native builds.
+(
+    cd "$here/../.."
+    export PYTHONPATH=src
+    python3 -B -m examples.rounding.check "$dir/upstream/src/lib.rt" | tee "$out/permissions.json"
+    for name in label_tenths bar_width; do
+        status=0
+        python3 -B -m rattle_witness audit "$dir/upstream/src/lib.rt" \
+            "examples/rounding/$name.json" --exact --examples 3 --format markdown \
+            > "$out/$name.md" || status=$?
+        test "$status" = 1
+        if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then
+            cat "$out/$name.md" >> "$GITHUB_STEP_SUMMARY"
+        fi
+    done
+)
 cp -R upstream kernel
 mkdir examples
 cp -R "$here/checked" examples/study
@@ -41,7 +57,10 @@ PY
         test "$status" = 1
         grep -Fq 'Checking the theorem of //kernel:flask failed' "$out/$mode/build.log"
         grep -Fq 'the goal does not follow' "$out/$mode/build.log"
-        grep -Fq 'result % 2' "$out/$mode/build.log"
+        grep -Fq 's % 6 ≡ 3 → result % 2 ≡ 0' "$out/$mode/build.log"
+        grep -Fq 's % 30 ≡ 15 → result % 2 ≡ 0' "$out/$mode/build.log"
+        grep -Fq '`known.args.s` = `3`' "$out/$mode/build.log"
+        grep -Fq '`known.args.s` = `15`' "$out/$mode/build.log"
         echo 'Rejected the alternative at its return obligation.' > "$out/$mode/result.txt"
     else
         test "$status" = 0

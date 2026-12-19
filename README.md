@@ -35,6 +35,7 @@ days_from_civil  |  1 calls  ·  2 results checked  ·  exact within candidates
 1 × postcondition permits an unwanted result
   days_from_civil(0, 1, 1) → -719162
   Expected one of [-719528]
+  Satisfies all postconditions on lines 96, 97, 98
 
 Finite scalar clauses only. No program execution or proof checking.
 ```
@@ -43,10 +44,14 @@ Finite scalar clauses only. No program execution or proof checking.
 
 ```sh
 PYTHONPATH=src python3 -m rattle_witness audit \
-  third_party/rattle-seeds/civil_time/src/lib.rt --tests is_leap_year --exact
+  third_party/rattle-seeds/civil_time/src/lib.rt --tests is_leap_year --exact --examples 2
 ```
 
 [Source audit](docs/source-audit.md) covers a small subset of scalar clauses and literal assertions. It checks candidate results without running programs. The native workflow independently measures actual behavior.
+
+### Can a different implementation pass the same proof?
+
+[In rattleR](examples/rounding/README.md), the original implementation correctly rounds halfway cases to even. Its published Rattle bounds also accept an implementation that rounds every tie to odd. That alternative changed 1,500 labels and 300 bar widths in our [native sweep](https://github.com/burhankhatri/rattle-witness/actions/runs/50545514213). Adding one clause per function preserved every original result and let Rattle reject both changes. The upstream project documents the distinction between bounds and its separate rounding tests.
 
 ## Compare two finite contracts
 

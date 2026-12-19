@@ -1,0 +1,1 @@
+{"format":"rattle-witness/v1","function":"label_tenths","outputs":[0,1,2,1499,1500],"cases":[{"args":[0],"allowed":[0]},{"args":[2],"allowed":[0]},{"args":[3],"allowed":[0]},{"args":[4],"allowed":[1]},{"args":[6],"allowed":[1]},{"args":[9],"allowed":[2]},{"args":[8997],"allowed":[1500]},{"args":[9000],"allowed":[1500]}]}
