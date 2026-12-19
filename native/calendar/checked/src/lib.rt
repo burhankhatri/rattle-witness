@@ -1,0 +1,10 @@
+// Bridge the declared range preconditions to an unrestricted byte-stream caller.
+#![targets("x86_64-linux")]
+#![total]
+
+pub fn day(year: u32, month: u8, day: u8) -> i64 {
+    if year > 9999 || month < 1 || month > 12 || day < 1 || day > 31 {
+        return 9999999;
+    }
+    civil_time::days_from_civil(year, month, day)
+}

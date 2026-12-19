@@ -30,7 +30,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/bazel-disk
           key: native-${{ hashFiles('ci/bootstrap.sh') }}-stdlib
-      - name: Check five dates on the unmodified library, then on the proposed repair
+      - name: Probe and sweep all valid dates before and after the repair
         run: native/calendar/check.sh "$RUNNER_TEMP/toolchain/upstream/rattle" "$RUNNER_TEMP/calendar"
       - name: Archive results and diagnostics
         if: ${{ always() }}

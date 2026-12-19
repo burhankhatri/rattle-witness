@@ -1,0 +1,6 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "checked",
+    deps = ["//civil_time", "@rattle//library/std"],
+)

@@ -14,7 +14,7 @@ git -C "$module" rev-parse HEAD > "$out/rattle.txt"
 sha256sum < "$module/build/rattle" > "$out/compiler.sha256"
 dir=$(mktemp -d)
 trap 'rm -rf -- "$dir"' EXIT
-cp -R "$seed/civil_time" "$here/probe" "$dir/"
+cp -R "$seed/civil_time" "$here/probe" "$here/checked" "$here/stream" "$dir/"
 cd "$dir"
 echo 'bazel_dep(name = "rattle")' > MODULE.bazel
 cat > civil_time/BUILD.bazel <<'RULE'
@@ -31,12 +31,14 @@ if [[ -n ${RATTLE_DISK_CACHE:-} ]]; then build+=("--disk_cache=$RATTLE_DISK_CACH
 run_probe() {
     local label=$1 status=0
     mkdir "$out/$label"
-    sha256sum civil_time/src/lib.rt probe/src/main.rt > "$out/$label/sources.sha256"
-    "${build[@]}" //probe:probe 2>&1 | tee "$out/$label/build.log"
+    sha256sum civil_time/src/lib.rt probe/src/main.rt checked/src/lib.rt stream/src/main.rs > "$out/$label/sources.sha256"
+    "${build[@]}" //probe:probe //stream:stream 2>&1 | tee "$out/$label/build.log"
     sha256sum < bazel-bin/probe/probe > "$out/$label/probe.sha256"
     timeout 10s bazel-bin/probe/probe || status=$?
     printf 'Probe exit %s\n' "$status" | tee "$out/$label/result.txt"
     test "$status" = 0
+    sha256sum < bazel-bin/stream/stream > "$out/$label/stream.sha256"
+    python3 -B "$here/sweep.py" bazel-bin/stream/stream "$label" "$out/$label/sweep.json"
 }
 run_probe original
 # Change the two expected boundary results only. The other three calls stay fixed.
