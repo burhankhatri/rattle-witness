@@ -89,6 +89,30 @@ class CalendarArchiveTests(unittest.TestCase):
             [[r["date"], str(r["expected"]), str(r["actual"]), "366"] for r in mismatches],
         )
 
+    def test_rebuild_without_restoration_matches_cached_results(self) -> None:
+        historical = read_archive(ARCHIVE, ARCHIVE_SHA)
+        for run, digest, cache in [
+            (
+                "50548310588",
+                "f36958821aa17e089ff4df09f09c6e8771bf6fe6b854ca124542a557f0b6090f",
+                "restore skipped",
+            ),
+            (
+                "50548310891",
+                "e6bb947e16b901e1a09b45f3ac71cbab53361807da06a7a1b897913c53069300",
+                "cache hit",
+            ),
+        ]:
+            with self.subTest(run=run):
+                archive = read_archive(DATA / f"{run}.zip", digest)
+                self.assertEqual(archive["cache.txt"].decode().strip(), cache)
+                self.assertEqual(set(archive), set(historical) | {"cache.txt"})
+                for filename, contents in historical.items():
+                    if filename.endswith(".log"):
+                        self.assertIn(b"Build completed successfully", archive[filename])
+                    else:
+                        self.assertEqual(archive[filename], contents, filename)
+
     def test_earlier_five_probe_archive(self) -> None:
         members = read_archive(EARLIER, EARLIER_SHA)
         self.assertEqual(members["rattle.txt"].decode(), RATTLE)
