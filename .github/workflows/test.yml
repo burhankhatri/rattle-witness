@@ -57,3 +57,15 @@ jobs:
           (cd "$RUNNER_TEMP" && git apply "$GITHUB_WORKSPACE/examples/calendar/year-zero.patch")
           rattle-witness audit "$RUNNER_TEMP/civil_time/src/lib.rt" \
             examples/calendar/january-february.json --spec "$seed/specs/Lib.antt" --exact
+      - name: Check the calendar repair in both directions
+        shell: bash
+        run: |
+          seed=third_party/rattle-seeds/civil_time
+          original="$seed/src/lib.rt"
+          repaired="$RUNNER_TEMP/civil_time/src/lib.rt"
+          rattle-witness review "$original" "$repaired" examples/calendar/first-day.json \
+            --spec "$seed/specs/Lib.antt" --fail-on any --format markdown >> "$GITHUB_STEP_SUMMARY"
+          result=0
+          rattle-witness review "$repaired" "$original" examples/calendar/first-day.json \
+            --spec "$seed/specs/Lib.antt" --format markdown >> "$GITHUB_STEP_SUMMARY" || result=$?
+          test "$result" = 1

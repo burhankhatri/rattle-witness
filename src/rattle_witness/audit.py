@@ -21,6 +21,25 @@ LABELS = {
 }
 
 
+def requirements_record(
+    requirements: bytes, *, exact: bool, examples_per_category: int
+) -> records.Record:
+    """Validate the common finite domain before evaluating any source."""
+    if type(examples_per_category) is not int or not 1 <= examples_per_category <= MAX_EXAMPLES:
+        raise ValueError(f"examples per category must be between 1 and {MAX_EXAMPLES}")
+    record = records.loads(requirements)
+    if any(c.allowed is None or c.observed is not None for c in record.cases):
+        raise ValueError("audit expects callable examples without observations")
+    pairs = (
+        len(record.outputs) * len(record.cases)
+        if exact
+        else sum(len(c.allowed or ()) for c in record.cases)
+    )
+    if pairs > MAX_PAIRS:
+        raise ValueError(f"audit exceeds {MAX_PAIRS} candidate pairs")
+    return record
+
+
 def audit(
     source: bytes,
     requirements: bytes,
@@ -30,20 +49,11 @@ def audit(
     examples_per_category: int = 1,
 ) -> dict[str, Any]:
     """Require every listed answer, optionally ruling out all other candidates."""
-    if type(examples_per_category) is not int or not 1 <= examples_per_category <= MAX_EXAMPLES:
-        raise ValueError(f"examples per category must be between 1 and {MAX_EXAMPLES}")
-    record = records.loads(requirements)
-    if any(c.allowed is None or c.observed is not None for c in record.cases):
-        raise ValueError("audit expects callable examples without observations")
+    record = requirements_record(
+        requirements, exact=exact, examples_per_category=examples_per_category
+    )
     contract = extract(source.decode("utf-8"), record.function, spec.decode("utf-8"))
     outputs = {v: literal(v, contract.result_type) for v in record.outputs}
-    pairs = (
-        len(outputs) * len(record.cases)
-        if exact
-        else sum(len(c.allowed or ()) for c in record.cases)
-    )
-    if pairs > MAX_PAIRS:
-        raise ValueError(f"audit exceeds {MAX_PAIRS} candidate pairs")
     counts = dict.fromkeys(LABELS, 0)
     findings: dict[str, list[dict[str, Any]]] = {}
     detail_bytes = 0

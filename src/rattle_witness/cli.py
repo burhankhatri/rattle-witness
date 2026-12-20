@@ -15,6 +15,7 @@ from .assertions import from_tests
 from .audit import audit, render_audit
 from .caller import generate
 from .finite import compare
+from .review import render_review, review, should_fail
 from .snapshot import snapshot
 
 Report = dict[str, Any]
@@ -116,32 +117,48 @@ def _parser() -> argparse.ArgumentParser:
         "audit", help="check literal requirements against scalar .rt clauses", allow_abbrev=False
     )
     inspect.add_argument("source", type=Path, help="Rattle file containing the declaration")
-    mode = inspect.add_mutually_exclusive_group(required=True)
-    mode.add_argument(
-        "requirements", nargs="?", type=Path, help="reviewed v1 record of required answers"
-    )
-    mode.add_argument(
-        "--tests",
-        metavar="FUNCTION",
-        help="derive examples from direct literal assertions in the source",
-    )
-    inspect.add_argument(
-        "--test-source",
-        type=Path,
-        help="read --tests assertions from a separate, reviewed Rattle file",
-    )
-    inspect.add_argument("--spec", type=Path, help="AnTT file defining unary ℕ or ℤ predicates")
     inspect.add_argument(
         "--exact", action="store_true", help="also flag other permitted candidates"
     )
-    inspect.add_argument(
-        "--examples",
-        type=int,
-        default=1,
-        metavar="N",
-        help="show up to N examples per category (default 1, maximum 2000)",
+    revisions = sub.add_parser(
+        "review", help="find regressions between two scalar source contracts", allow_abbrev=False
     )
-    inspect.add_argument("--format", choices=("text", "json", "markdown"), default="text")
+    revisions.add_argument("base", type=Path, help="previous Rattle source and default test source")
+    revisions.add_argument("head", type=Path, help="candidate Rattle source")
+    revisions.add_argument("--base-spec", type=Path, help="specification for the previous source")
+    revisions.add_argument("--head-spec", type=Path, help="specification for the candidate")
+    revisions.add_argument(
+        "--fail-on",
+        choices=("new", "any", "never"),
+        default="new",
+        help="exit 1 for new issues, all head issues, or neither",
+    )
+    for check in (inspect, revisions):
+        check.add_argument(
+            "--spec", type=Path, help="shared AnTT file defining unary ℕ or ℤ predicates"
+        )
+        mode = check.add_mutually_exclusive_group(required=True)
+        mode.add_argument(
+            "requirements", nargs="?", type=Path, help="reviewed v1 record of required answers"
+        )
+        mode.add_argument(
+            "--tests",
+            metavar="FUNCTION",
+            help="derive examples from literal tests (the base source for review)",
+        )
+        check.add_argument(
+            "--test-source",
+            type=Path,
+            help="read --tests assertions from a separate, reviewed Rattle file",
+        )
+        check.add_argument(
+            "--examples",
+            type=int,
+            default=1,
+            metavar="N",
+            help="show up to N examples per category (default 1, maximum 2000)",
+        )
+        check.add_argument("--format", choices=("text", "json", "markdown"), default="text")
     caller = sub.add_parser(
         "caller", help="generate or check a literal Rattle client", allow_abbrev=False
     )
@@ -190,8 +207,9 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
-        if args.command == "audit":
-            source = _read(args.source, records.MAX_FILE_BYTES)
+        if args.command in ("audit", "review"):
+            reviewing = args.command == "review"
+            source = _read(args.base if reviewing else args.source, records.MAX_FILE_BYTES)
             test_lines: dict[tuple[records.Scalar, ...], int] = {}
             test_source = source
             if args.tests is not None:
@@ -202,19 +220,42 @@ def main(argv: list[str] | None = None) -> int:
                 if args.test_source is not None:
                     raise ValueError("--test-source requires --tests FUNCTION")
                 requirements = _read(args.requirements, records.MAX_FILE_BYTES)
-            audited = audit(
-                source,
-                requirements,
-                _read(args.spec, records.MAX_FILE_BYTES) if args.spec else b"",
-                exact=args.exact,
-                examples_per_category=args.examples,
-            )
+            spec = _read(args.spec, records.MAX_FILE_BYTES) if args.spec else b""
+            if reviewing:
+                if args.spec and (args.base_spec or args.head_spec):
+                    raise ValueError("use --spec alone or separate --base-spec and --head-spec")
+                audited = review(
+                    source,
+                    _read(args.head, records.MAX_FILE_BYTES),
+                    requirements,
+                    base_spec=_read(args.base_spec, records.MAX_FILE_BYTES)
+                    if args.base_spec
+                    else spec,
+                    head_spec=_read(args.head_spec, records.MAX_FILE_BYTES)
+                    if args.head_spec
+                    else spec,
+                    examples_per_category=args.examples,
+                )
+                groups = list(audited["findings"].values())
+            else:
+                audited = audit(
+                    source,
+                    requirements,
+                    spec,
+                    exact=args.exact,
+                    examples_per_category=args.examples,
+                )
+                groups = [audited["findings"]]
             if test_lines:
                 audited["sha256"]["tests"] = hashlib.sha256(test_source).hexdigest()
                 audited["test_lines"] = sorted(test_lines.values())
-                for items in audited["findings"].values():
-                    for item in items:
-                        item["test_line"] = test_lines[tuple(item["args"])]
+                for group in groups:
+                    for items in group.values():
+                        for item in items:
+                            item["test_line"] = test_lines[tuple(item["args"])]
+            if reviewing:
+                sys.stdout.write(render_review(audited, args.format))
+                return int(should_fail(audited, args.fail_on))
             sys.stdout.write(render_audit(audited, args.format))
             return int(any(audited["counts"].values()))
         if args.command == "caller":

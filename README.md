@@ -53,6 +53,10 @@ PYTHONPATH=src python3 -m rattle_witness audit \
 
 [In rattleR](examples/rounding/README.md), the original implementation correctly rounds halfway cases to even. Its published Rattle bounds also accept an implementation that rounds every tie to odd. That alternative changed 1,500 labels and 300 bar widths in our [native sweep](https://github.com/burhankhatri/rattle-witness/actions/runs/50545514213). Adding one clause per function preserved every original result and let Rattle reject both changes. The upstream project documents the distinction between bounds and its separate rounding tests.
 
+## Review a pull request
+
+Run `rattle-witness review base.rt head.rt --tests is_leap_year` to hold the old tests fixed while checking both contracts. By default, existing problems stay visible and new ones fail the check. Blocking a previously valid call cannot make its old result problems count as fixes. [Try a calendar repair and its reverse](docs/review.md).
+
 ## Compare two finite contracts
 
 [We ran this experiment in Rattle](evidence/README.md). The original implementation of `max(1, 2)` returned 2 before and after we weakened its contract to require only an upper bound. A replacement that always returns 255 passed the weaker contract and failed the original one.
